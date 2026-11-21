@@ -219,13 +219,16 @@ def tutor_reply(payload: dict, request: Request):
         return JSONResponse({"error": "The tutor has reached its daily limit for everyone. Try again tomorrow.",
                              "remaining": 0}, status_code=429)
     try:
-        reply, sample, off_topic = tutor.answer(req)
+        reply, sample, off_topic, visual = tutor.answer(req)
     except tutor.TutorError as e:
         tutor.LIMITS.refund(who)  # a failed reply doesn't count against the visitor
         return JSONResponse({"error": str(e), "remaining": tutor.LIMITS.remaining(who)}, status_code=e.status)
     if off_topic:
         tutor.LIMITS.off_topic(who)
-    return {"reply": reply, "sample": sample, "level": req["level"], "remaining": tutor.LIMITS.remaining(who)}
+    out = {"reply": reply, "sample": sample, "level": req["level"], "remaining": tutor.LIMITS.remaining(who)}
+    if visual:
+        out["visual"] = visual
+    return out
 
 
 @app.get("/cases.json")

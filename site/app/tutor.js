@@ -33,6 +33,26 @@ export function renderMarkdown(text) {
   return out.join("").replace(/\u0000(\d+)\u0000/g, (_, i) => blocks[Number(i)]);
 }
 
+/** A small before-and-after picture the tutor sends as plain data (tables, arrows,
+ * a caption). Drawn here from text only, so nothing from the model becomes markup. */
+const ARROW = '<svg viewBox="0 0 28 12" aria-hidden="true"><path d="M1 6h24m-5-4.5L25.5 6 20 10.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+export function renderVisual(v) {
+  if (!v || !Array.isArray(v.panels) || !v.panels.length) return "";
+  const cell = (c) => (c === "NULL" ? '<td class="null">NULL</td>' : `<td>${esc(c)}</td>`);
+  const panel = (p) => `<div class="viz-panel">${p.label ? `<div class="viz-label">${esc(p.label)}</div>` : ""}<table>`
+    + `<thead><tr>${p.columns.map((c) => `<th>${esc(c)}</th>`).join("")}</tr></thead><tbody>`
+    + (p.rows.length ? p.rows.map((r, i) => `<tr${Number.isInteger(p.groups?.[i]) ? ` class="g${p.groups[i]}"` : ""}>${r.map(cell).join("")}</tr>`).join("")
+      : `<tr><td class="null" colspan="${p.columns.length}">no rows</td></tr>`)
+    + "</tbody></table></div>";
+  const parts = [];
+  v.panels.forEach((p, i) => {
+    if (i) parts.push(`<div class="viz-step">${v.steps?.[i - 1] ? `<span>${esc(v.steps[i - 1])}</span>` : ""}${ARROW}</div>`);
+    parts.push(panel(p));
+  });
+  return `${v.title ? `<div class="viz-title">${esc(v.title)}</div>` : ""}<div class="viz-row">${parts.join("")}</div>`
+    + (v.caption ? `<p class="viz-caption">${esc(v.caption)}</p>` : "");
+}
+
 export function createTutor({ getCase, getState, save, getQuery, getLastRun, getHidden, onHelpUsed, getUser, onSignIn }) {
   let busy = false;
   let busyMode = null;
@@ -97,15 +117,19 @@ export function createTutor({ getCase, getState, save, getQuery, getLastRun, get
     $("walk-btn").disabled = busy;
     $("ask-btn").disabled = busy;
 
-    const draw = (m) => m.role === "learner"
+    const draw = (m, i) => m.role === "learner"
       ? `<div class="msg learner"><p>${esc(m.text)}</p></div>`
-      : `<div class="msg tutor"><div class="msg-tag">${esc(LABEL[m.kind] || "Tutor")}</div>${renderMarkdown(m.text)}</div>`;
+      : `<div class="msg tutor"><div class="msg-tag">${esc(LABEL[m.kind] || "Tutor")}</div>${renderMarkdown(m.text)}`
+        + (m.visual ? `<div class="viz" role="button" tabindex="0" data-msg="${i}" aria-label="Open the visual${m.visual.title ? ": " + esc(m.visual.title) : ""} in a larger view">`
+          + `<div class="viz-fit"><div class="viz-in">${renderVisual(m.visual)}</div></div><span class="viz-open">Expand</span></div>` : "")
+        + "</div>";
     const thinking = '<div class="msg tutor thinking"><span></span><span></span><span></span><span class="sr">The tutor is thinking</span></div>';
-    $("hint-thread").innerHTML = s.thread.filter(inHints).map(draw).join("") + (busy && busyMode !== "ask" ? thinking : "");
-    const asked = s.thread.filter((m) => !inHints(m));
-    $("thread").innerHTML = (asked.length ? asked.map(draw).join("")
-      : '<p class="empty-chat">No questions yet. Try "Why is my result too long?" or "What does HAVING do?"</p>')
+    $("hint-thread").innerHTML = s.thread.filter(inHints).map((m) => draw(m, -1)).join("") + (busy && busyMode !== "ask" ? thinking : "");
+    const asked = s.thread.map((m, i) => [m, i]).filter(([m]) => !inHints(m));
+    $("thread").innerHTML = (asked.length ? asked.map(([m, i]) => draw(m, i)).join("")
+      : '<p class="empty-chat">No questions yet. Try "Why is my result too long?" or "Show me what GROUP BY does."</p>')
       + (busy && busyMode === "ask" ? thinking : "");
+    fitVisuals();
     if (!busy) note(guest ? "Hints and the tutor are for signed-in beta testers. Everything else works without an account." : remainingText());
   }
 
@@ -119,7 +143,8 @@ export function createTutor({ getCase, getState, save, getQuery, getLastRun, get
     else if (mode === "walkthrough" && !s.walkthrough) s.thread.push({ role: "learner", kind: "walkthrough", text: "Walk me through it." });
     busy = true; busyMode = mode; render(); scrollThread(mode);
     const history = s.thread.slice(-HISTORY_SENT - (question ? 1 : 0), question ? -1 : undefined)
-      .map((m) => ({ role: m.role === "learner" ? "learner" : "tutor", text: m.text }));
+      .map((m) => ({ role: m.role === "learner" ? "learner" : "tutor",
+        text: m.visual ? `${m.text}\n(The tutor also drew a visual${m.visual.title ? ": " + m.visual.title : ""}.)` : m.text }));
     try {
       const res = await fetch("/api/tutor", {
         method: "POST", headers: { "content-type": "application/json" },
@@ -129,7 +154,7 @@ export function createTutor({ getCase, getState, save, getQuery, getLastRun, get
       if (typeof data.remaining === "number") remaining = data.remaining;
       if (!res.ok) throw new Error(data.error || `The tutor couldn't answer (HTTP ${res.status}).`);
       sample = Boolean(data.sample);
-      s.thread.push({ role: "tutor", kind: mode === "hint" ? level : mode, text: data.reply });
+      s.thread.push({ role: "tutor", kind: mode === "hint" ? level : mode, text: data.reply, ...(data.visual ? { visual: data.visual } : {}) });
       if (mode === "hint") {
         s.hints = (s.hints || 0) + 1;
         if (level > s.level) s.level = level;
@@ -148,6 +173,35 @@ export function createTutor({ getCase, getState, save, getQuery, getLastRun, get
         mode === "ask" ? "hint-note" : "hints-note");
     }
   }
+
+  // Visuals in the thread are shrunk to fit the column; click to open them full size.
+  const fitter = "ResizeObserver" in window ? new ResizeObserver((entries) => entries.forEach((e) => fit(e.target))) : null;
+  function fit(box) {
+    const inner = box.firstElementChild;
+    if (!inner || !box.clientWidth) return;
+    inner.style.transform = "";
+    const scale = Math.min(1, box.clientWidth / inner.scrollWidth);
+    inner.style.transform = scale < 1 ? `scale(${scale})` : "";
+    box.style.height = `${Math.ceil(inner.offsetHeight * scale)}px`;
+  }
+  function fitVisuals() {
+    fitter?.disconnect();
+    document.querySelectorAll("#thread .viz-fit").forEach((b) => { fit(b); fitter?.observe(b); });
+  }
+  function openVisual(el) {
+    const m = st().thread[Number(el.dataset.msg)];
+    if (!m?.visual) return;
+    $("viz-title").textContent = m.visual.title || "Visual";
+    $("viz-big").innerHTML = renderVisual({ ...m.visual, title: "" });
+    $("viz-dialog").showModal();
+  }
+  $("thread").addEventListener("click", (e) => { const v = e.target.closest(".viz"); if (v) openVisual(v); });
+  $("thread").addEventListener("keydown", (e) => {
+    const v = e.target.closest?.(".viz");
+    if (v && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); openVisual(v); }
+  });
+  $("viz-close").addEventListener("click", () => $("viz-dialog").close());
+  $("viz-dialog").addEventListener("click", (e) => { if (e.target === $("viz-dialog")) $("viz-dialog").close(); });
 
   function scrollThread(mode) {
     const last = $(mode === "ask" ? "thread" : "hint-thread").lastElementChild;

@@ -35,16 +35,6 @@ sys.path.insert(0, str(ROOT / "cases"))
 from cases import CASES  # noqa: E402  (reference solutions and trap queries)
 from drills import DRILL_SETS  # noqa: E402
 
-MODEL = os.environ.get("CASEWORK_MODEL", "claude-haiku-5-5")
-API_URL = os.environ.get("CASEWORK_API_URL", "https://api.anthropic.com/v1/messages")  # override only for tests
-def _daily_limit(name, default):
-    """A daily cap from the environment. "unlimited" turns it off (handy on your own computer)."""
-    value = os.environ.get(name, default).strip().lower()
-    return None if value in ("unlimited", "none", "off") else int(value)
-
-
-HINTS_PER_VISITOR_PER_DAY = _daily_limit("CASEWORK_HINTS_PER_DAY", "25")
-HINTS_PER_SERVER_PER_DAY = _daily_limit("CASEWORK_HINTS_SERVER_DAY", "600")
 MAX_TOKENS = 1500
 
 LEVEL_NAMES = {1: "Nudge", 2: "Structure", 3: "Skeleton"}
@@ -64,7 +54,18 @@ def load_env_file():
         os.environ.setdefault(k.strip(), v.strip().strip('"').strip("'"))
 
 
-load_env_file()
+load_env_file()  # before reading any settings below, so .env values count
+
+MODEL = os.environ.get("CASEWORK_MODEL", "claude-haiku-5-5")
+API_URL = os.environ.get("CASEWORK_API_URL", "https://api.anthropic.com/v1/messages")  # override only for tests
+def _daily_limit(name, default):
+    """A daily cap from the environment. "unlimited" turns it off (handy on your own computer)."""
+    value = os.environ.get(name, default).strip().lower()
+    return None if value in ("unlimited", "none", "off") else int(value)
+
+
+HINTS_PER_VISITOR_PER_DAY = _daily_limit("CASEWORK_HINTS_PER_DAY", "25")
+HINTS_PER_SERVER_PER_DAY = _daily_limit("CASEWORK_HINTS_SERVER_DAY", "600")
 
 PUBLIC = {c["id"]: c for c in json.loads((ROOT / "cases" / "cases.json").read_text())}
 PRIVATE = {c["id"]: c for c in CASES}
@@ -205,6 +206,14 @@ Hard rules:
 6. When you show example SQL to explain syntax, use a different table or column than the case needs, or use placeholders like `___`, so the example teaches the idea without being the answer.
 7. Ground every hint in the actual schema and the learner's actual query and result. If their query is close, say what is right before pointing at what to change.
 8. Stay on topic. Help with: SQL syntax and errors; database ideas (joins, NULL, grouping, window functions, indexes); data cleaning and data quality; the operations metrics in these cases (SLA, CSAT, first reply time, reopen rate, sync failures); explaining a query in an interview; how to practice SQL. Other languages only when compared with SQL. Anything else (unrelated homework or writing, general chat, other coding, personal, medical, legal or financial advice, anything harmful): don't answer it. Start that reply with the exact marker [off-topic] and a space, then one or two kind sentences saying you can only help with SQL and this case, and suggest a relevant next step in the case.
+9. Visuals: only when the learner asks to see something (show me, visualize, draw, diagram, picture, what does it look like). Then keep the written part to 2 or 3 sentences and end the reply with exactly one block in this format:
+```visual
+{"title": "short title", "panels": [{"label": "table name", "columns": ["col_a", "col_b"], "rows": [["x", "1"], ["y", "2"]], "groups": [0, 1]}], "steps": [], "caption": "one-sentence rule of thumb"}
+```
+   - panels: 1 to 3 small tables shown left to right, usually "before" and "after" (or two tables and their join). steps: one short label per arrow between panels (so one fewer than panels), like "GROUP BY team" or "LEFT JOIN on org_id".
+   - Use tiny made-up example data (3 to 6 rows, 2 to 4 columns, short values), never this case's real rows or its answer. Write a missing value as "NULL".
+   - groups (optional): one number per row, 0 to 4, to color rows that belong together, like rows in the same group, or a row and the row it matched. Use null for a row with no color.
+   - The block must be valid JSON. Never put a visual in a hint or walkthrough reply.
 
 The three hint levels (used when the learner presses "Get a hint"):
 - Level 1, Nudge: what the case is really asking, or what to look at in the data. Name a concept at most. No code.
@@ -349,12 +358,83 @@ def sample_reply(req):
 
 OFF_TOPIC = "[off-topic]"
 
+# ---------------------------------------------------------------- visuals
+_VISUAL = re.compile(r"```visual[ \t]*\n(.*?)```", re.S | re.I)
+VISUAL_LIMITS = {"panels": 3, "columns": 5, "rows": 8, "cell": 24, "label": 40, "title": 80, "caption": 220}
+
+
+def _txt(v, n):
+    s = "NULL" if v is None else str(v)
+    s = " ".join(s.split())
+    return s if len(s) <= n else s[: n - 1] + "\u2026"
+
+
+def clean_visual(raw):
+    """Validate a visual block from the model into a small, plain-data spec, or None.
+    Everything becomes short text; the browser draws it, so no markup ever comes from the model."""
+    try:
+        v = json.loads(raw)
+    except (ValueError, TypeError):
+        return None
+    if not isinstance(v, dict) or not isinstance(v.get("panels"), list):
+        return None
+    L = VISUAL_LIMITS
+    panels = []
+    for p in v["panels"][: L["panels"]]:
+        if not isinstance(p, dict) or not isinstance(p.get("columns"), list) or not p["columns"]:
+            continue
+        cols = [_txt(c, L["cell"]) for c in p["columns"][: L["columns"]]]
+        rows = []
+        for r in (p.get("rows") or [])[: L["rows"]]:
+            if isinstance(r, list):
+                cells = [_txt(c, L["cell"]) for c in r[: len(cols)]]
+                rows.append(cells + [""] * (len(cols) - len(cells)))
+        groups = p.get("groups") if isinstance(p.get("groups"), list) else []
+        groups = [g if isinstance(g, int) and not isinstance(g, bool) and 0 <= g <= 4 else None
+                  for g in groups[: len(rows)]]
+        groups += [None] * (len(rows) - len(groups))
+        panels.append({"label": _txt(p.get("label") or "", L["label"]), "columns": cols, "rows": rows, "groups": groups})
+    if not panels:
+        return None
+    steps = v.get("steps") if isinstance(v.get("steps"), list) else []
+    steps = [_txt(s, L["label"]) for s in steps[: len(panels) - 1]]
+    steps += [""] * (len(panels) - 1 - len(steps))
+    return {"title": _txt(v.get("title") or "", L["title"]), "panels": panels, "steps": steps,
+            "caption": _txt(v.get("caption") or "", L["caption"])}
+
+
+def _shows_answer_rows(visual, case_id):
+    """True if a panel repeats two or more rows of this case's answer key."""
+    answer_rows = {tuple(sorted(_txt(_norm(x), VISUAL_LIMITS["cell"]) for x in r))
+                   for r in PUBLIC[case_id]["expected"]["rows"]}
+    for p in visual["panels"]:
+        hits = sum(1 for r in p["rows"] if tuple(sorted(r)) in answer_rows)
+        if hits >= 2:
+            return True
+    return False
+
+
+def split_visual(reply, mode, case_id):
+    """Take the visual block out of a reply. Returns (text, visual or None).
+    Visuals only come with questions in the Tutor tab, and never with case answer rows."""
+    m = _VISUAL.search(reply)
+    if not m:
+        return reply, None
+    text = (reply[: m.start()] + reply[m.end():]).strip()
+    text = _VISUAL.sub("", text).strip()  # a second block is dropped
+    if mode != "ask":
+        return text, None
+    visual = clean_visual(m.group(1))
+    if visual and _shows_answer_rows(visual, case_id):
+        visual = None
+    return text, visual
+
 
 def answer(req):
     """req: validated dict with case_id, mode, level, question, query, last_result, history, runs.
-    Returns (reply, sample_mode, off_topic)."""
+    Returns (reply, sample_mode, off_topic, visual)."""
     if not os.environ.get("ANTHROPIC_API_KEY"):
-        return sample_reply(req), True, False
+        return sample_reply(req), True, False, None
     system = SYSTEM_RULES + "\n\n" + _case_context(req["case_id"])
     user = build_user_message(req)
     reply = _call_claude(system, user)
@@ -368,7 +448,10 @@ def answer(req):
     off = reply.lstrip().startswith(OFF_TOPIC)
     if off:
         reply = reply.lstrip()[len(OFF_TOPIC):].strip()
-    return reply, False, off
+    reply, visual = split_visual(reply, req["mode"], req["case_id"])
+    if off:
+        visual = None
+    return reply or "Here's a picture of it.", False, off, visual
 
 
 def validate(payload):

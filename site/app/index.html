@@ -130,7 +130,7 @@ setTimeout(function () { document.body.classList.remove("booting"); }, 5000);
     <div id="tutor-panel" role="tabpanel" aria-labelledby="tab-tutor" class="panel" hidden>
       <p class="panel-intro off-note" hidden></p>
       <div class="help-body">
-      <p class="panel-intro">Ask about this case, an error, or any SQL idea. The tutor sees your query and your last result, and answers one step at a time.</p>
+      <p class="panel-intro">Ask about this case, an error, or any SQL idea. The tutor sees your query and your last result, and answers one step at a time. Ask it to "show me" for a small picture.</p>
       <div class="thread" id="thread" aria-live="polite"></div>
       <form class="ask" id="ask-form">
         <label class="sr" for="ask-input">Ask the tutor a question</label>
@@ -158,6 +158,14 @@ setTimeout(function () { document.body.classList.remove("booting"); }, 5000);
     <button type="submit" class="next-btn dlg-go" id="auth-submit">Sign in</button>
     <p class="dlg-switch" id="auth-switch"></p>
   </form>
+</dialog>
+
+<dialog class="dlg viz-dlg" id="viz-dialog" aria-labelledby="viz-title">
+  <div class="dlg-body">
+    <button type="button" class="dlg-x" id="viz-close" aria-label="Close">×</button>
+    <h2 id="viz-title">Visual</h2>
+    <div class="viz-big" id="viz-big"></div>
+  </div>
 </dialog>
 
 <dialog class="dlg" id="fb-dialog" aria-labelledby="fb-title">

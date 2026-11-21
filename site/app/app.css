@@ -388,3 +388,36 @@ table.grid th:not(.fill),table.grid td:not(.fill){padding-right:28px}
 
 /* First load: the dark top bar and logo show at once; everything else waits for content (see app.js). */
 body.booting .shell,body.booting .topbar > :not(.logo){visibility:hidden}
+
+/* Tutor visuals: small before-and-after tables, shrunk to fit the column, full size in a dialog */
+.viz{position:relative;margin-top:9px;border:1px solid var(--line);border-radius:9px;background:var(--panel);padding:8px 9px 7px;cursor:zoom-in;transition:border-color .2s,box-shadow .2s}
+.viz:hover,.viz:focus-visible{border-color:var(--rose);box-shadow:0 6px 18px -12px rgba(74,20,32,.45);outline:0}
+.viz-fit{overflow:hidden}
+.viz-in{width:max-content;transform-origin:0 0}
+.viz-open{position:absolute;right:7px;top:6px;font-size:10.5px;font-weight:600;letter-spacing:.04em;color:var(--wine);background:var(--white);border:1px solid var(--line);border-radius:5px;padding:1px 6px;opacity:.85}
+.viz:hover .viz-open{opacity:1}
+.viz-title{font-size:12px;font-weight:650;margin:0 64px 7px 0;color:var(--cocoa)}
+.viz-row{display:flex;align-items:center;gap:10px}
+.viz-panel{display:grid;gap:3px;align-content:start}
+.viz-label{font:500 10.5px var(--mono);color:var(--mocha)}
+:is(.viz,.viz-big) table{border-collapse:collapse;font:12px/1.35 var(--mono);background:var(--white);border:1px solid var(--line);border-radius:6px;overflow:hidden}
+:is(.viz,.viz-big) th{font-weight:600;text-align:left;background:var(--cream);color:var(--cocoa);padding:3px 8px;border-bottom:1px solid var(--line)}
+:is(.viz,.viz-big) td{padding:3px 8px;border-top:1px solid rgba(47,29,24,.06);white-space:nowrap}
+:is(.viz,.viz-big) td.null{color:var(--mocha);font-style:italic;opacity:.8}
+:is(.viz,.viz-big) tr.g0 td{background:#F7E1DD}:is(.viz,.viz-big) tr.g0 td:first-child{box-shadow:inset 3px 0 #C9536A}
+:is(.viz,.viz-big) tr.g1 td{background:#EFE3D6}:is(.viz,.viz-big) tr.g1 td:first-child{box-shadow:inset 3px 0 #9A6B4E}
+:is(.viz,.viz-big) tr.g2 td{background:#E3EADF}:is(.viz,.viz-big) tr.g2 td:first-child{box-shadow:inset 3px 0 #5E8A67}
+:is(.viz,.viz-big) tr.g3 td{background:#E2E6EF}:is(.viz,.viz-big) tr.g3 td:first-child{box-shadow:inset 3px 0 #5C6F9A}
+:is(.viz,.viz-big) tr.g4 td{background:#F2E6C9}:is(.viz,.viz-big) tr.g4 td:first-child{box-shadow:inset 3px 0 #B08A2E}
+.viz-step{display:grid;justify-items:center;gap:2px;color:var(--wine);min-width:44px;max-width:120px}
+.viz-step span{font:500 10.5px/1.3 var(--mono);text-align:center;color:var(--wine)}
+.viz-step svg{width:28px;height:12px}
+.viz-caption{margin:8px 0 0!important;font-size:12px;color:var(--mocha);max-width:52ch}
+.viz-dlg{width:fit-content;min-width:min(380px,calc(100vw - 32px));max-width:calc(100vw - 32px)}
+.viz-dlg h2{margin-right:28px}
+.viz-big{overflow:auto;padding:2px 0 4px}
+.viz-big .viz-row{gap:14px}
+.viz-big table{font-size:13.5px}
+.viz-big .viz-caption{font-size:13.5px}
+@media (max-width:640px){.viz-big .viz-row{flex-direction:column;align-items:flex-start}.viz-big .viz-step{grid-auto-flow:column;align-items:center;gap:8px;max-width:none;padding-left:10px}.viz-big .viz-step svg{transform:rotate(90deg)}.viz-big .viz-step span{order:2}}
+@media (prefers-reduced-motion:reduce){.viz{transition:none}}
