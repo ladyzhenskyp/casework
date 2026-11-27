@@ -55,6 +55,7 @@ See `docs/dataset.html` for the full reference. Summary:
 - Numbers match to the precision of the expected value (if the key says 153.3, then 153.27 passes).
 - Timestamps compare as `YYYY-MM-DD HH:MM:SS`, and midnight values as `YYYY-MM-DD`, so DATE and TIMESTAMP results both pass.
 - Duplicate rows count (returning a row twice fails).
+- Capital letters in text don't count (Nov 26, Patricia's request after the Fast lane drill marked 'Fast Lane' wrong): 'Fast Lane' matches 'fast lane'. Spaces still count. Same rule in checker.js (fold), cases/build.py (same(), so every trap is re-verified with it; all still fail) and the tutor's leak guard. Mismatch samples keep the learner's and the key's original text.
 - Mismatch explanations are computed by the app (missing rows, extra rows, wrong values). The AI only puts them into words.
 - Known tradeoff: expected rows ship to the browser, so answers can be found in developer tools. Solution queries cannot. Deliberate choice; worth mentioning in interviews.
 

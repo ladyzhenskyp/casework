@@ -42,23 +42,29 @@ function roundTo(v, d) {
   return Object.is(r, -0) ? 0 : r;
 }
 
+/** Text compares without regard to capital letters: 'Fast Lane' matches 'fast lane'.
+ * Spaces still count (case 03 is about stray spaces). cases/build.py uses the same rule. */
+const fold = (v) => (typeof v === "string" ? v.toLowerCase() : v);
+
 /** Turn a row into a comparable key, rounding numbers to the expected precision. */
 function rowKey(row, prec) {
-  return JSON.stringify(row.map((v, i) => (typeof v === "number" && prec[i] !== null ? roundTo(v, prec[i]) : v)));
+  return JSON.stringify(row.map((v, i) => (typeof v === "number" && prec[i] !== null ? roundTo(v, prec[i]) : fold(v))));
 }
 
+/** Rows counted by key, keeping the first row as written so samples show the real text. */
 function counts(rows, prec) {
   const m = new Map();
   for (const r of rows) {
     const k = rowKey(r, prec);
-    m.set(k, (m.get(k) || 0) + 1);
+    const e = m.get(k);
+    if (e) e.n += 1; else m.set(k, { n: 1, row: r });
   }
   return m;
 }
 
 /** A column's values as one comparable string (sorted, rounded like the expected column). */
 function columnSignature(rows, i, d) {
-  const vals = rows.map((r) => (typeof r[i] === "number" && d !== null ? roundTo(r[i], d) : r[i]));
+  const vals = rows.map((r) => (typeof r[i] === "number" && d !== null ? roundTo(r[i], d) : fold(r[i])));
   return JSON.stringify(vals.map((v) => JSON.stringify(v)).sort());
 }
 
@@ -147,14 +153,14 @@ function compareRows(actual, perm, expected, prec, ordered) {
   const act = counts(rows, prec);
 
   const missing = [], extra = [], repeated = [];
-  for (const [k, n] of exp) {
-    const a = act.get(k) || 0;
-    if (a < n) missing.push({ row: JSON.parse(k), times: n - a });
+  for (const [k, { n, row }] of exp) {
+    const a = act.get(k)?.n || 0;
+    if (a < n) missing.push({ row, times: n - a });
   }
-  for (const [k, n] of act) {
-    const e = exp.get(k) || 0;
-    if (e === 0) extra.push({ row: JSON.parse(k), times: n });
-    else if (n > e) repeated.push({ row: JSON.parse(k), times: n - e });
+  for (const [k, { n, row }] of act) {
+    const e = exp.get(k)?.n || 0;
+    if (e === 0) extra.push({ row, times: n });
+    else if (n > e) repeated.push({ row, times: n - e });
   }
   const sum = (list) => list.reduce((s, x) => s + x.times, 0);
   const details = {

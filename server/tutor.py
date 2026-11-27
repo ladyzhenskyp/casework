@@ -125,7 +125,8 @@ def _norm(v):
 
 def _rows_bag(rows):
     """Rows as a multiset of sorted-value tuples, so column order and row order don't matter."""
-    return Counter(json.dumps(sorted((json.dumps(_norm(v)) for v in r))) for r in rows)
+    fold = lambda v: v.lower() if isinstance(v, str) else v  # capital letters don't count, like the checker
+    return Counter(json.dumps(sorted((json.dumps(fold(_norm(v))) for v in r))) for r in rows)
 
 
 EXPECTED = {cid: _rows_bag(c["expected"]["rows"]) for cid, c in PUBLIC.items()}

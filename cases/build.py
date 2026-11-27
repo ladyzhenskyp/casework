@@ -50,7 +50,14 @@ def run(con, sql):
     return cols, [[norm(v) for v in row] for row in cur.fetchall()]
 
 
+def fold(row):
+    """Text compares without regard to capital letters ('Fast Lane' matches 'fast lane'),
+    the same as the browser checker. Spaces still count."""
+    return [v.lower() if isinstance(v, str) else v for v in row]
+
+
 def same(a_rows, b_rows, ordered):
+    a_rows, b_rows = [fold(r) for r in a_rows], [fold(r) for r in b_rows]
     if ordered:
         return a_rows == b_rows
     key = lambda r: json.dumps(r, sort_keys=True)
