@@ -17,10 +17,13 @@ export function renderMarkdown(text) {
     blocks.push(`<pre><code>${esc(code.replace(/\n$/, ""))}</code></pre>`);
     return `\u0000${blocks.length - 1}\u0000`;
   });
+  // Inline code is set aside first, so a * inside it (like COUNT(*)) never starts bold or italics.
+  const inline = [];
   s = esc(s)
-    .replace(/`([^`\n]+)`/g, "<code>$1</code>")
+    .replace(/`([^`\n]+)`/g, (_, code) => { inline.push(`<code>${code}</code>`); return `\u0001${inline.length - 1}\u0001`; })
     .replace(/\*\*([^*\n]+)\*\*/g, "<strong>$1</strong>")
-    .replace(/(^|[^*\w])\*([^*\n]+)\*(?!\w)/g, "$1<em>$2</em>");
+    .replace(/(^|[^*\w])\*([^*\n]+)\*(?!\w)/g, "$1<em>$2</em>")
+    .replace(/\u0001(\d+)\u0001/g, (_, i) => inline[Number(i)]);
   const out = [];
   for (const para of s.split(/\n{2,}/)) {
     const lines = para.split("\n").filter((l) => l.trim() !== "");

@@ -111,7 +111,8 @@ function renderNav() {
 
 /* ---------------- brief ---------------- */
 function esc(s) { return String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])); }
-function codeify(s) { return esc(s).replace(/'([^']+)'/g, "<code>'$1'</code>").replace(/\b([a-z]+_[a-z_]+)\b/g, "<code>$1</code>"); }
+// A quoted value like 'open' becomes code; an apostrophe inside a word (team's, didn't) doesn't count as a quote.
+function codeify(s) { return esc(s).replace(/(^|[^\w])'([^']+)'(?!\w)/g, "$1<code>'$2'</code>").replace(/\b([a-z]+_[a-z_]+)\b/g, "<code>$1</code>"); }
 
 /** Rules, returned columns and tables. Columns and tables can be hidden for a harder practice. */
 function renderScaffolding() {
