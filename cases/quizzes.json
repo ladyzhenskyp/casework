@@ -2,7 +2,7 @@
  {
   "id": "foundations",
   "level": "foundations",
-  "title": "Foundations quiz",
+  "title": "Foundations quiz 1",
   "intro": "Six questions on the ideas behind cases 01 to 04. You'll see right away whether each answer is right and why. No tutor, no time limit.",
   "questions": [
    {
@@ -249,7 +249,7 @@
  {
   "id": "bridge",
   "level": "bridge",
-  "title": "Bridge quiz",
+  "title": "Bridge quiz 1",
   "intro": "Six questions on the ideas behind cases B1 to B5: grouping, HAVING, CASE, grouping by time and CTEs. You'll see right away whether each answer is right and why. No tutor, no time limit.",
   "questions": [
    {
@@ -471,6 +471,998 @@
     ],
     "answer": 0,
     "explain": "AVG needs all the rows at once, and WHERE only sees one. A small query in parentheses, `(SELECT AVG(tickets) FROM org_totals)`, works out the average first, and every row is compared with it. Copying the number in by hand gives the right answer today, but it won't update when the data changes."
+   }
+  ]
+ },
+ {
+  "id": "foundations2",
+  "level": "foundations",
+  "title": "Foundations quiz 2",
+  "intro": "Six more questions on cases 01 to 04: not-equal and NULL, sorting with LIMIT, DISTINCT, dates with times, date_diff, and joining tables. No tutor, no time limit.",
+  "questions": [
+   {
+    "type": "predict",
+    "concept": "!= and NULL",
+    "review": "01",
+    "title": "Everything but closed",
+    "prompt": "A status column holds 'open', 'closed' and NULL. `!=` means \"not equal to\". Which rows does this keep?",
+    "code": "SELECT status\nFROM t\nWHERE status != 'closed'",
+    "options": [
+     {
+      "columns": [
+       "status"
+      ],
+      "rows": [
+       [
+        "open"
+       ]
+      ]
+     },
+     {
+      "columns": [
+       "status"
+      ],
+      "rows": [
+       [
+        "open"
+       ],
+       [
+        null
+       ]
+      ]
+     },
+     {
+      "columns": [
+       "status"
+      ],
+      "rows": [
+       [
+        "closed"
+       ]
+      ]
+     },
+     {
+      "columns": [
+       "status"
+      ],
+      "rows": [
+       [
+        "open"
+       ],
+       [
+        "closed"
+       ],
+       [
+        null
+       ]
+      ]
+     }
+    ],
+    "answer": 0,
+    "explain": "`!=` (also written `<>`) means not equal to, so 'closed' is dropped. NULL is dropped too: NULL means \"unknown\", so SQL can't say it's different from 'closed', and WHERE only keeps rows that are definitely true. Add `OR status IS NULL` if you want those rows."
+   },
+   {
+    "type": "spot",
+    "concept": "ASC, DESC and LIMIT",
+    "review": "01",
+    "title": "The five oldest",
+    "prompt": "This query should list the five oldest tickets that still need work. It returns five tickets from the last day of September. Which line has the bug?",
+    "lines": [
+     "SELECT ticket_id, created_at",
+     "FROM tickets",
+     "WHERE status IN ('open', 'pending')",
+     "ORDER BY created_at DESC",
+     "LIMIT 5"
+    ],
+    "answer": 4,
+    "explain": "`DESC` sorts newest first, so LIMIT keeps the five newest. Oldest first is `ASC` (also the default if you write nothing). When two rows could tie, add a second column, like `ORDER BY created_at, ticket_id`, so the order is always the same."
+   },
+   {
+    "type": "predict",
+    "concept": "What DISTINCT removes",
+    "review": "01",
+    "title": "Unique pairs",
+    "prompt": "A table has four rows of (org, channel): (1, email), (1, email), (1, chat), (2, email). What does this return?",
+    "code": "SELECT DISTINCT org, channel\nFROM t",
+    "options": [
+     {
+      "columns": [
+       "org",
+       "channel"
+      ],
+      "rows": [
+       [
+        1,
+        "email"
+       ],
+       [
+        2,
+        "email"
+       ]
+      ]
+     },
+     {
+      "columns": [
+       "org",
+       "channel"
+      ],
+      "rows": [
+       [
+        1,
+        "email"
+       ],
+       [
+        1,
+        "chat"
+       ],
+       [
+        2,
+        "email"
+       ]
+      ]
+     },
+     {
+      "columns": [
+       "org",
+       "channel"
+      ],
+      "rows": [
+       [
+        1,
+        "email"
+       ],
+       [
+        1,
+        "email"
+       ],
+       [
+        1,
+        "chat"
+       ],
+       [
+        2,
+        "email"
+       ]
+      ]
+     },
+     {
+      "columns": [
+       "org",
+       "channel"
+      ],
+      "rows": [
+       [
+        1,
+        "chat"
+       ],
+       [
+        2,
+        "email"
+       ]
+      ]
+     }
+    ],
+    "answer": 1,
+    "explain": "DISTINCT looks at the whole row you select, not one column. Only the two (1, email) rows are exact copies, so one of them goes. (1, chat) stays because its channel is different."
+   },
+   {
+    "type": "choice",
+    "concept": "A date vs a timestamp",
+    "review": "02",
+    "title": "Where did September 30 go?",
+    "prompt": "`WHERE created_at = DATE '2026-09-30'` finds almost no tickets, even though plenty came in that day. Why?",
+    "options": [
+     "created_at also holds a time, so = only matches tickets created at exactly midnight. Use a window: `created_at >= DATE '2026-09-30' AND created_at < DATE '2026-10-01'`.",
+     "The date needs to be written as '09/30/2026'.",
+     "= doesn't work with dates; only BETWEEN does.",
+     "DATE should come after the quotes: '2026-09-30' DATE."
+    ],
+    "answer": 0,
+    "explain": "A DATE compared with a timestamp is treated as midnight, 00:00:00. A ticket at 2:05 pm isn't equal to midnight. Think of a day as a window: from the start of September 30 up to, but not including, the start of October 1."
+   },
+   {
+    "type": "fix",
+    "concept": "date_diff's unit",
+    "review": "02",
+    "title": "Days to solve",
+    "prompt": "This query should show how many days each recently solved ticket took, for tickets created from September 29 on. It doesn't run. Fix it in the editor and press Run.",
+    "broken": "SELECT ticket_id, date_diff(day, created_at, solved_at) AS days_to_solve\nFROM tickets\nWHERE solved_at IS NOT NULL\n  AND created_at >= DATE '2026-09-29';",
+    "returns": [
+     "ticket_id",
+     "days_to_solve"
+    ],
+    "explain": "Without quotes, SQL looks for a column named day. The unit is text, so it needs quotes: `date_diff('day', start, end)`. It counts from the first timestamp to the second, so put the earlier one first to get a positive number.",
+    "expected": {
+     "columns": [
+      "ticket_id",
+      "days_to_solve"
+     ],
+     "rows": [
+      [
+       10510,
+       1
+      ],
+      [
+       10588,
+       0
+      ],
+      [
+       11042,
+       1
+      ],
+      [
+       14392,
+       1
+      ],
+      [
+       6876,
+       1
+      ],
+      [
+       8789,
+       1
+      ]
+     ]
+    }
+   },
+   {
+    "type": "spot",
+    "concept": "A comma pairs every row",
+    "review": "04",
+    "title": "111,112 rows",
+    "prompt": "This query should list each urgent ticket with its org's name. It returns 111,112 rows. Which line has the bug?",
+    "lines": [
+     "SELECT t.ticket_id, h.org_name",
+     "FROM tickets t, helpdesk_orgs h",
+     "WHERE t.priority = 'urgent'"
+    ],
+    "answer": 2,
+    "explain": "A comma between two tables pairs every row of one with every row of the other, so each urgent ticket shows up once per org. A JOIN with `ON h.org_id = t.org_id` keeps only the pairs that belong together."
+   }
+  ]
+ },
+ {
+  "id": "foundations3",
+  "level": "foundations",
+  "title": "Foundations quiz 3",
+  "intro": "Six more questions on cases 01 to 04: trim, replace, top-N lists, date ranges, NULL checks and joining three tables. No tutor, no time limit.",
+  "questions": [
+   {
+    "type": "predict",
+    "concept": "What trim removes",
+    "review": "03",
+    "title": "Counting characters",
+    "prompt": "A column holds three values: '  billing  ' (two spaces on each side), ' ' (one space) and 'account settings'. What does this return? (length counts characters.)",
+    "code": "SELECT length(trim(v)) AS len\nFROM t",
+    "options": [
+     {
+      "columns": [
+       "len"
+      ],
+      "rows": [
+       [
+        7
+       ],
+       [
+        0
+       ],
+       [
+        16
+       ]
+      ]
+     },
+     {
+      "columns": [
+       "len"
+      ],
+      "rows": [
+       [
+        7
+       ],
+       [
+        0
+       ],
+       [
+        15
+       ]
+      ]
+     },
+     {
+      "columns": [
+       "len"
+      ],
+      "rows": [
+       [
+        9
+       ],
+       [
+        0
+       ],
+       [
+        16
+       ]
+      ]
+     },
+     {
+      "columns": [
+       "len"
+      ],
+      "rows": [
+       [
+        11
+       ],
+       [
+        1
+       ],
+       [
+        16
+       ]
+      ]
+     }
+    ],
+    "answer": 0,
+    "explain": "`trim` removes spaces from both ends, never from the middle. '  billing  ' becomes 'billing' (7), a lone space becomes empty text (0), and 'account settings' keeps its inner space (16). To remove every space, you'd need `replace(v, ' ', '')`."
+   },
+   {
+    "type": "choice",
+    "concept": "replace's three inputs",
+    "review": "03",
+    "title": "Dropping '-issue'",
+    "prompt": "Which call turns 'billing-issue' into 'billing'?",
+    "options": [
+     "`replace(category, '-issue', '')`",
+     "`replace('-issue', category, '')`",
+     "`replace(category, '', '-issue')`",
+     "`replace(category, '-issue')`"
+    ],
+    "answer": 0,
+    "explain": "replace takes three inputs, in this order: the text to look in, the piece to find, and what to put in its place. Putting '' (empty text) in the third spot deletes the piece."
+   },
+   {
+    "type": "spot",
+    "concept": "Top N needs DESC",
+    "review": "03",
+    "title": "The three biggest topics",
+    "prompt": "This query should return the three topics with the most tickets. It returns three of the smallest. Which line has the bug?",
+    "lines": [
+     "SELECT trim(lower(category)) AS topic, COUNT(*) AS tickets",
+     "FROM tickets",
+     "GROUP BY topic",
+     "ORDER BY tickets ASC",
+     "LIMIT 3"
+    ],
+    "answer": 4,
+    "explain": "LIMIT keeps the first rows after sorting. `ASC` puts the smallest counts first, so you get the smallest topics. For a top-N list, sort with `DESC` and then LIMIT. If two topics could tie at the cutoff, add a tie-breaker like `, topic`."
+   },
+   {
+    "type": "spot",
+    "concept": "A date range needs two ends",
+    "review": "02",
+    "title": "August, and then some",
+    "prompt": "This query should count the tickets created in August 2026. The number is far too big. Which line has the bug?",
+    "lines": [
+     "SELECT COUNT(*) AS august_tickets",
+     "FROM tickets",
+     "WHERE created_at >= DATE '2026-08-01'"
+    ],
+    "answer": 3,
+    "explain": "The filter has a start but no end, so September counts too. Add the end of the window: `AND created_at < DATE '2026-09-01'`. Each side of AND needs its own column: `created_at >= ... AND created_at < ...`."
+   },
+   {
+    "type": "predict",
+    "concept": "IS NULL, not = NULL",
+    "review": "04",
+    "title": "Looking for the blanks",
+    "prompt": "A table has two rows: 'C-101' and NULL. What does this return?",
+    "code": "SELECT COUNT(*) AS n\nFROM t\nWHERE customer_id = NULL",
+    "options": [
+     {
+      "columns": [
+       "n"
+      ],
+      "rows": [
+       [
+        0
+       ]
+      ]
+     },
+     {
+      "columns": [
+       "n"
+      ],
+      "rows": [
+       [
+        1
+       ]
+      ]
+     },
+     {
+      "columns": [
+       "n"
+      ],
+      "rows": [
+       [
+        2
+       ]
+      ]
+     },
+     {
+      "columns": [
+       "n"
+      ],
+      "rows": [
+       [
+        null
+       ]
+      ]
+     }
+    ],
+    "answer": 0,
+    "explain": "Anything compared with NULL using = gives \"unknown\", even NULL itself, so no row passes. To find missing values, write `WHERE customer_id IS NULL`. That's the check that finds the unmatched rows after a LEFT JOIN."
+   },
+   {
+    "type": "fix",
+    "concept": "Joining three tables",
+    "review": "04",
+    "title": "Ticket to plan",
+    "prompt": "This query should list each urgent ticket created from September 24 on, with its customer's plan_tier. Tickets connect to helpdesk orgs, and helpdesk orgs connect to CRM customers. It doesn't run. Fix it in the editor and press Run.",
+    "broken": "SELECT t.ticket_id, c.plan_tier\nFROM tickets t\nJOIN helpdesk_orgs h ON h.org_id = t.org_id\nJOIN customers c ON c.customer_id = t.org_id\nWHERE t.priority = 'urgent'\n  AND t.created_at >= DATE '2026-09-24';",
+    "returns": [
+     "ticket_id",
+     "plan_tier"
+    ],
+    "explain": "Three tables join as a chain: each JOIN links the new table to one already in the query. customers.customer_id holds text like 'C-1001', so it can't match the number in t.org_id. It matches h.crm_customer_id, the CRM ID stored on the helpdesk org.",
+    "expected": {
+     "columns": [
+      "ticket_id",
+      "plan_tier"
+     ],
+     "rows": [
+      [
+       10361,
+       "enterprise"
+      ],
+      [
+       10510,
+       "enterprise"
+      ],
+      [
+       11000,
+       "basic"
+      ],
+      [
+       11310,
+       "basic"
+      ],
+      [
+       13405,
+       "enterprise"
+      ],
+      [
+       13520,
+       "enterprise"
+      ],
+      [
+       14280,
+       "pro"
+      ],
+      [
+       14346,
+       "pro"
+      ],
+      [
+       14987,
+       "enterprise"
+      ],
+      [
+       15683,
+       "enterprise"
+      ],
+      [
+       15684,
+       "enterprise"
+      ],
+      [
+       15686,
+       "pro"
+      ],
+      [
+       15689,
+       "pro"
+      ],
+      [
+       15692,
+       "enterprise"
+      ],
+      [
+       15694,
+       "pro"
+      ],
+      [
+       15696,
+       "enterprise"
+      ],
+      [
+       15697,
+       "enterprise"
+      ],
+      [
+       15699,
+       "pro"
+      ],
+      [
+       5355,
+       "pro"
+      ],
+      [
+       7495,
+       "enterprise"
+      ],
+      [
+       8778,
+       "pro"
+      ],
+      [
+       9699,
+       "pro"
+      ],
+      [
+       9942,
+       "enterprise"
+      ]
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "id": "bridge2",
+  "level": "bridge",
+  "title": "Bridge quiz 2",
+  "intro": "Six more questions on cases B1 to B5: counting with conditions, COUNT of a column, months and weeks, several CTEs, and when a CTE helps. No tutor, no time limit.",
+  "questions": [
+   {
+    "type": "predict",
+    "concept": "Counting with SUM(CASE WHEN)",
+    "review": "B3",
+    "title": "Total and urgent",
+    "prompt": "A table has five tickets: email (urgent), email (low), email (urgent), chat (low), chat (low). What does this return?",
+    "code": "SELECT channel,\n  COUNT(*) AS total,\n  SUM(CASE WHEN priority = 'urgent' THEN 1 ELSE 0 END) AS urgent\nFROM t\nGROUP BY channel",
+    "options": [
+     {
+      "columns": [
+       "channel",
+       "total",
+       "urgent"
+      ],
+      "rows": [
+       [
+        "email",
+        3,
+        2
+       ],
+       [
+        "chat",
+        2,
+        0
+       ]
+      ]
+     },
+     {
+      "columns": [
+       "channel",
+       "total",
+       "urgent"
+      ],
+      "rows": [
+       [
+        "email",
+        2,
+        2
+       ],
+       [
+        "chat",
+        0,
+        0
+       ]
+      ]
+     },
+     {
+      "columns": [
+       "channel",
+       "total",
+       "urgent"
+      ],
+      "rows": [
+       [
+        "email",
+        3,
+        3
+       ],
+       [
+        "chat",
+        2,
+        2
+       ]
+      ]
+     },
+     {
+      "columns": [
+       "channel",
+       "total",
+       "urgent"
+      ],
+      "rows": [
+       [
+        "email",
+        3,
+        2
+       ]
+      ]
+     }
+    ],
+    "answer": 0,
+    "explain": "The CASE turns each row into a 1 (urgent) or a 0 (not), and SUM adds them up per group, so it counts only the urgent ones. COUNT(*) still counts every row. Chat has no urgent tickets, so its sum is 0, and it still gets a row."
+   },
+   {
+    "type": "choice",
+    "concept": "COUNT(*) vs COUNT(column)",
+    "review": "B1",
+    "title": "Two different counts",
+    "prompt": "In one group of tickets, `COUNT(*)` is 10 but `COUNT(solved_at)` is 7. Why?",
+    "options": [
+     "COUNT(column) skips rows where that column is NULL. Three tickets haven't been solved, so their solved_at is empty.",
+     "COUNT(solved_at) only counts unique dates.",
+     "COUNT(*) counts the columns as well as the rows.",
+     "One of them is a bug; they should always match."
+    ],
+    "answer": 0,
+    "explain": "`COUNT(*)` counts rows. `COUNT(some_column)` counts rows where that column has a value. That makes COUNT(solved_at) a quick way to count solved tickets, and COUNT(*) the safe choice for \"how many tickets\"."
+   },
+   {
+    "type": "spot",
+    "concept": "date_trunc vs month()",
+    "review": "B4",
+    "title": "Months without a year",
+    "prompt": "This query should count urgent tickets per month, with each month shown as its first day (like 2026-04-01). The month column shows plain numbers instead. Which line has the bug?",
+    "lines": [
+     "SELECT month(created_at) AS month, COUNT(*) AS urgent_tickets",
+     "FROM tickets",
+     "WHERE priority = 'urgent'",
+     "GROUP BY month"
+    ],
+    "answer": 1,
+    "explain": "`month()` returns just the month number, like 4, so April 2026 and April 2027 would land together. `date_trunc('month', created_at)` rounds each time down to the first day of its month and keeps the year. The unit goes first, in quotes."
+   },
+   {
+    "type": "predict",
+    "concept": "Weeks start on Monday",
+    "review": "B4",
+    "title": "Which week?",
+    "prompt": "September 3, 2026 is a Thursday. What does this return?",
+    "code": "SELECT date_trunc('week', d) AS week\nFROM t",
+    "options": [
+     {
+      "columns": [
+       "week"
+      ],
+      "rows": [
+       [
+        "2026-08-31"
+       ]
+      ]
+     },
+     {
+      "columns": [
+       "week"
+      ],
+      "rows": [
+       [
+        "2026-09-01"
+       ]
+      ]
+     },
+     {
+      "columns": [
+       "week"
+      ],
+      "rows": [
+       [
+        "2026-09-03"
+       ]
+      ]
+     },
+     {
+      "columns": [
+       "week"
+      ],
+      "rows": [
+       [
+        "2026-09-07"
+       ]
+      ]
+     }
+    ],
+    "answer": 0,
+    "explain": "`date_trunc('week', ...)` rounds down to the Monday that starts the week, here Monday, August 31. That's why a week can belong to August even when most of its days are in September."
+   },
+   {
+    "type": "fix",
+    "concept": "Several CTEs, one WITH",
+    "review": "B5",
+    "title": "Two steps, one WITH",
+    "prompt": "This query should count each org's September tickets, then keep the orgs with more than 10. It doesn't run. Fix it in the editor and press Run.",
+    "broken": "WITH org_counts AS (\n  SELECT org_id, COUNT(*) AS tickets\n  FROM tickets\n  WHERE created_at >= DATE '2026-09-01'\n  GROUP BY org_id\n)\nWITH busy AS (\n  SELECT org_id, tickets FROM org_counts WHERE tickets > 10\n)\nSELECT org_id, tickets FROM busy;",
+    "returns": [
+     "org_id",
+     "tickets"
+    ],
+    "explain": "Write `WITH` once. Each later CTE follows a comma: `WITH a AS (...), b AS (...)`. A later CTE can read from an earlier one, the way busy reads from org_counts.",
+    "expected": {
+     "columns": [
+      "org_id",
+      "tickets"
+     ],
+     "rows": [
+      [
+       5149,
+       11
+      ],
+      [
+       5250,
+       11
+      ],
+      [
+       5347,
+       12
+      ],
+      [
+       5356,
+       12
+      ],
+      [
+       5465,
+       12
+      ],
+      [
+       5614,
+       11
+      ],
+      [
+       5627,
+       11
+      ]
+     ]
+    }
+   },
+   {
+    "type": "choice",
+    "concept": "When a CTE helps",
+    "review": "B5",
+    "title": "Which one needs two steps?",
+    "prompt": "Which of these questions most needs a CTE?",
+    "options": [
+     "Which orgs filed more tickets than the average org?",
+     "How many urgent tickets are still open?",
+     "List the tickets created in September.",
+     "How many tickets came in through each channel?"
+    ],
+    "answer": 0,
+    "explain": "It needs two passes over the data: first count tickets per org, then compare each org with the average of those counts. When one result feeds a later comparison, a CTE gives that first result a name. The others are one pass: a filter, a list, or a single GROUP BY."
+   }
+  ]
+ },
+ {
+  "id": "bridge3",
+  "level": "bridge",
+  "title": "Bridge quiz 3",
+  "intro": "Six more questions on cases B1 to B5: grouping by a label, WHERE and HAVING together, CASE syntax, averages of counts, and BETWEEN with timestamps. No tutor, no time limit.",
+  "questions": [
+   {
+    "type": "spot",
+    "concept": "Group by the label",
+    "review": "B3",
+    "title": "Two lanes, four rows",
+    "prompt": "This query should count tickets that still need work in two lanes, 'fast lane' and 'standard'. It returns each lane more than once. Which line has the bug?",
+    "lines": [
+     "SELECT CASE WHEN priority IN ('high', 'urgent') THEN 'fast lane' ELSE 'standard' END AS lane, COUNT(*) AS tickets",
+     "FROM tickets",
+     "WHERE status IN ('open', 'pending')",
+     "GROUP BY priority"
+    ],
+    "answer": 4,
+    "explain": "GROUP BY priority makes one group per priority (low, normal, high, urgent), and each gets its own label, so 'fast lane' shows up twice. Group by the label you made: `GROUP BY lane`. DuckDB lets you use the SELECT name there."
+   },
+   {
+    "type": "predict",
+    "concept": "WHERE, then GROUP BY, then HAVING",
+    "review": "B2",
+    "title": "Who's left?",
+    "prompt": "Agent a has 2 open and 1 closed ticket, b has 1 open and 2 closed, and c has 3 open. What does this return?",
+    "code": "SELECT agent, COUNT(*) AS n\nFROM t\nWHERE status = 'open'\nGROUP BY agent\nHAVING COUNT(*) >= 2",
+    "options": [
+     {
+      "columns": [
+       "agent",
+       "n"
+      ],
+      "rows": [
+       [
+        "a",
+        2
+       ],
+       [
+        "c",
+        3
+       ]
+      ]
+     },
+     {
+      "columns": [
+       "agent",
+       "n"
+      ],
+      "rows": [
+       [
+        "a",
+        3
+       ],
+       [
+        "b",
+        3
+       ],
+       [
+        "c",
+        3
+       ]
+      ]
+     },
+     {
+      "columns": [
+       "agent",
+       "n"
+      ],
+      "rows": [
+       [
+        "a",
+        2
+       ],
+       [
+        "b",
+        1
+       ],
+       [
+        "c",
+        3
+       ]
+      ]
+     },
+     {
+      "columns": [
+       "agent",
+       "n"
+      ],
+      "rows": [
+       [
+        "b",
+        2
+       ]
+      ]
+     }
+    ],
+    "answer": 0,
+    "explain": "WHERE runs first and drops the closed tickets. Then GROUP BY counts what's left per agent: a 2, b 1, c 3. HAVING runs last and drops groups below 2, so b goes."
+   },
+   {
+    "type": "fix",
+    "concept": "No commas inside CASE",
+    "review": "B3",
+    "title": "Fast or slow",
+    "prompt": "This query should count solved tickets as 'same or next day' (1 day or less) or 'slower'. It doesn't run. Fix it in the editor and press Run.",
+    "broken": "SELECT\n  CASE\n    WHEN date_diff('day', created_at, solved_at) <= 1 THEN 'same or next day',\n    ELSE 'slower'\n  END AS speed,\n  COUNT(*) AS tickets\nFROM tickets\nWHERE solved_at IS NOT NULL\nGROUP BY speed;",
+    "returns": [
+     "speed",
+     "tickets"
+    ],
+    "explain": "Inside CASE ... END the WHEN and ELSE parts sit one after another with no commas. The comma comes after END, because the whole CASE is one item in the SELECT list, next to COUNT(*).",
+    "expected": {
+     "columns": [
+      "speed",
+      "tickets"
+     ],
+     "rows": [
+      [
+       "same or next day",
+       2276
+      ],
+      [
+       "slower",
+       3255
+      ]
+     ]
+    }
+   },
+   {
+    "type": "predict",
+    "concept": "Average per org, not per ticket",
+    "review": "B5",
+    "title": "The average org",
+    "prompt": "Six tickets: four from org 1, one from org 2, one from org 3. What does this return?",
+    "code": "WITH c AS (\n  SELECT org, COUNT(*) AS n\n  FROM t\n  GROUP BY org\n)\nSELECT AVG(n) AS avg_per_org\nFROM c",
+    "options": [
+     {
+      "columns": [
+       "avg_per_org"
+      ],
+      "rows": [
+       [
+        2
+       ]
+      ]
+     },
+     {
+      "columns": [
+       "avg_per_org"
+      ],
+      "rows": [
+       [
+        6
+       ]
+      ]
+     },
+     {
+      "columns": [
+       "avg_per_org"
+      ],
+      "rows": [
+       [
+        1.67
+       ]
+      ]
+     },
+     {
+      "columns": [
+       "avg_per_org"
+      ],
+      "rows": [
+       [
+        4
+       ]
+      ]
+     }
+    ],
+    "answer": 0,
+    "explain": "The CTE makes one row per org: 4, 1 and 1. AVG then averages those three counts: 6 divided by 3 is 2. That's \"the average org\". Averaging straight over the ticket rows would answer a different question."
+   },
+   {
+    "type": "choice",
+    "concept": "COUNT over a CTE",
+    "review": "B5",
+    "title": "Counting the busy orgs",
+    "prompt": "A CTE `org_counts` has one row per org with its ticket count in `tickets`. What does `SELECT COUNT(*) FROM org_counts WHERE tickets > 15` return?",
+    "options": [
+     "One number: how many orgs have more than 15 tickets.",
+     "The total number of tickets those orgs filed.",
+     "One row per org with its count.",
+     "An error, because WHERE can't be used on a CTE."
+    ],
+    "answer": 0,
+    "explain": "Each row of org_counts is one org, so COUNT(*) counts orgs. WHERE works on a CTE like on any table. For their total tickets you'd write `SUM(tickets)`, and to list them you'd drop the COUNT."
+   },
+   {
+    "type": "spot",
+    "concept": "BETWEEN with timestamps",
+    "review": "B1",
+    "title": "September minus a day",
+    "prompt": "This query should count September tickets by priority. Tickets from September 30 are missing. Which line has the bug?",
+    "lines": [
+     "SELECT priority, COUNT(*) AS tickets",
+     "FROM tickets",
+     "WHERE created_at BETWEEN DATE '2026-09-01' AND DATE '2026-09-30'",
+     "GROUP BY priority"
+    ],
+    "answer": 3,
+    "explain": "BETWEEN includes both ends, but DATE '2026-09-30' means midnight at the start of September 30, so tickets later that day fall outside. Use a window that ends before the next day: `>= DATE '2026-09-01' AND < DATE '2026-10-01'`."
    }
   ]
  }

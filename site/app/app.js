@@ -700,7 +700,7 @@ async function main() {
     onSignIn: () => account.openAuth("signin"),
   });
   const fromHash = (location.hash.match(/case-([A-Z]?\d+)/) || [])[1];
-  const quizHash = (location.hash.match(/quiz-([a-z]+)/) || [])[1];
+  const quizHash = (location.hash.match(/quiz-([a-z0-9]+)/) || [])[1];
   const drillHash = (location.hash.match(/#drill-([a-z]+\d+)/) || [])[1];
   const drillsHash = (location.hash.match(/#drills-([a-z]+)/) || [])[1];
   openCase(drillHash || fromHash || (findItem(progress.last) ? progress.last : CASES[0].id));
@@ -726,7 +726,7 @@ async function main() {
 }
 addEventListener("hashchange", () => {
   const id = (location.hash.match(/case-([A-Z]?\d+)/) || [])[1];
-  const qid = (location.hash.match(/quiz-([a-z]+)/) || [])[1];
+  const qid = (location.hash.match(/quiz-([a-z0-9]+)/) || [])[1];
   const did = (location.hash.match(/#drill-([a-z]+\d+)/) || [])[1];
   const dlv = (location.hash.match(/#drills-([a-z]+)/) || [])[1];
   if (did) { if (current?.id !== did || mode !== "case") openCase(did); }

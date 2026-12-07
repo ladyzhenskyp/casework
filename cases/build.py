@@ -135,7 +135,10 @@ def build_quizzes(con):
                 print(f"{tag} spot: bug {len(bug_rows)} rows, fixed {len(fix_rows)} rows")
                 del q["fixed_line"]
             elif q["type"] == "predict":
-                cols, rows = run(con, q["setup"] + "\n" + q["code"])
+                code = q["code"]
+                # The example tables come from a WITH; a question whose code has its own WITH joins on with a comma.
+                sql = q["setup"] + (",\n" + code.strip()[4:] if code.strip().upper().startswith("WITH") else "\n" + code)
+                cols, rows = run(con, sql)
                 right = q["options"][q["answer"]]
                 assert same(rows, right["rows"], False), f"{tag}: answer option doesn't match {rows}"
                 for j, opt in enumerate(q["options"]):
