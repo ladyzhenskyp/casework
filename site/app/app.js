@@ -830,6 +830,7 @@ async function main() {
     showEditor: quizEditor,
     onChange: () => {},
     getQuery: () => view.state.doc.toString(),
+    discuss: { user: () => account.user, signIn: () => account.openAuth("signin") },
     test: {
       info: (qz) => {
         const s = levels.testState(qz.id);

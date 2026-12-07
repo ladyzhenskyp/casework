@@ -20,13 +20,91 @@ function miniTable({ columns, rows }) {
     `<tbody>${rows.map((r) => `<tr>${r.map(cell).join("")}</tr>`).join("")}</tbody></table>`;
 }
 
-export function createQuiz({ getProgress, save, onLeave, openCase, showEditor, onChange, getQuery, test: tests }) {
+export function createQuiz({ getProgress, save, onLeave, openCase, showEditor, onChange, getQuery, test: tests, discuss }) {
   let quiz = null;
   let qi = -1;          // -1 intro, questions.length = results
   let answers = [];     // per question: { picked, correct, revealed }
   let picked = null;
   let outcome = null;   // after a test: { score, passed, opened: [levels] }
   let onlyMissed = false; // review filter
+  const talks = new Map(); // pushback conversations, by quiz and question
+
+  /* ---------- pushing back: argue an answer with the tutor ---------- */
+  // Scores never change here. If the tutor agrees a question is unclear, the
+  // server flags it for Patricia on the admin page.
+  function talkHTML(key, a) {
+    const t = talks.get(key) || { open: false, msgs: [] };
+    const wrong = a && !a.correct;
+    if (!t.open) {
+      return `<div class="dsp" data-key="${esc(key)}"><button type="button" class="dsp-open">${wrong ? "I think I was right" : "Ask why"}</button>
+        <span class="dsp-hint">${wrong ? "Make your case to the tutor. Your score won't change, but an unclear question gets flagged for fixing." : "Talk this question through with the tutor."}</span></div>`;
+    }
+    const msgs = t.msgs.map((m) => m.role === "learner"
+      ? `<div class="msg learner"><p>${esc(m.text)}</p></div>`
+      : `<div class="msg tutor"><div class="msg-tag">Tutor</div>${renderMarkdown(m.text)}</div>`).join("");
+    return `<div class="dsp open" data-key="${esc(key)}">
+      <div class="dsp-thread">${msgs}${t.busy ? '<div class="msg tutor thinking"><span></span><span></span><span></span><span class="sr">The tutor is thinking</span></div>' : ""}</div>
+      ${t.flagged ? '<p class="dsp-flag">Flagged. Patricia will see this question on her review list. Your score stays as it is.</p>' : ""}
+      ${t.error ? `<p class="dsp-err" role="alert">${esc(t.error)}</p>` : ""}
+      <form class="dsp-form"><label class="sr" for="dsp-in-${esc(key)}">Your reasoning</label>
+        <textarea id="dsp-in-${esc(key)}" rows="2" maxlength="1500" placeholder="${t.msgs.length ? "Reply to the tutor" : wrong ? "Why do you think your answer is right?" : "What would you like to understand?"}" ${t.busy ? "disabled" : ""}></textarea>
+        <button type="submit" class="ask-btn" ${t.busy ? "disabled" : ""}>Send</button></form>
+    </div>`;
+  }
+
+  function mountTalks(root, ctxFor) {
+    root.querySelectorAll(".dsp").forEach((el) => {
+      const key = el.dataset.key;
+      const ctx = ctxFor(key);
+      const redraw = (focus) => {
+        // Find the box by key each time: it may have been redrawn since this handler was attached.
+        const live = document.querySelector(`.dsp[data-key="${CSS.escape(key)}"]`);
+        if (!live) return null;
+        const fresh = document.createElement("div");
+        fresh.innerHTML = talkHTML(key, ctx.answer);
+        const next = fresh.firstElementChild;
+        live.replaceWith(next);
+        mountTalks(next.parentElement, ctxFor);
+        const box = next.parentElement.querySelector(`.dsp[data-key="${CSS.escape(key)}"]`);
+        if (focus) box?.querySelector("textarea")?.focus({ preventScroll: true });
+        return box;
+      };
+      el.querySelector(".dsp-open")?.addEventListener("click", () => {
+        if (discuss && !discuss.user()) { discuss.signIn(); return; }
+        talks.set(key, { ...(talks.get(key) || { msgs: [] }), open: true });
+        const box = redraw(true);
+        motion.rise([box], { y: 6, dur: 360 });
+      });
+      const form = el.querySelector(".dsp-form");
+      const input = form?.querySelector("textarea");
+      input?.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); form.requestSubmit(); } });
+      form?.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const text = input.value.trim();
+        if (!text) return;
+        const t = talks.get(key);
+        const history = t.msgs.slice();
+        t.msgs.push({ role: "learner", text }); t.busy = true; t.error = "";
+        let box = redraw(false);
+        if (box) motion.rise([box.querySelector(".dsp-thread").lastElementChild?.previousElementSibling], { y: 6, dur: 300 });
+        try {
+          const res = await fetch("/api/dispute", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" },
+            body: JSON.stringify({ quiz_id: ctx.quizId, index: ctx.index, picked: ctx.answer?.picked ?? null, revealed: Boolean(ctx.answer?.revealed),
+              correct: Boolean(ctx.answer?.correct), message: text, history }) });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) throw new Error(data.error || `The tutor couldn't answer (HTTP ${res.status}).`);
+          t.msgs.push({ role: "tutor", text: data.reply });
+          if (data.flagged) t.flagged = true;
+        } catch (err) {
+          t.msgs.pop(); t.error = err.message === "Failed to fetch" ? "Couldn't reach the tutor. Check your connection and try again." : err.message;
+          setTimeout(() => { const i = document.querySelector(`.dsp[data-key="${CSS.escape(key)}"] textarea`); if (i) i.value = text; });
+        }
+        t.busy = false;
+        box = redraw(true);
+        if (box) motion.rise([box.querySelector(".dsp-thread").lastElementChild, box.querySelector(".dsp-flag")], { y: 6, dur: 380, stagger: 120 });
+      });
+    });
+  }
 
   const isTest = () => quiz?.kind === "test";
   const state = () => ((getProgress().quizzes ||= {})[quiz.id] ||= { best: null, attempts: 0 });
@@ -103,6 +181,7 @@ export function createQuiz({ getProgress, save, onLeave, openCase, showEditor, o
       foot = `<div class="q-feedback ${a.correct ? "right" : "wrong"}" role="status">
           <strong>${a.correct ? "Correct." : a.revealed ? "Here's the fix." : "Not quite."}</strong> ${md(x.explain)}
         </div>
+        ${talkHTML(talkKey(qi), a)}
         <div class="q-actions"><button type="button" class="next-btn" id="q-next">${last ? "See your results" : "Next question"}</button></div>`;
     } else if (x.type === "fix") {
       foot = `<div class="q-actions"><button type="button" class="ghost" id="q-reveal">Show me the fix</button></div>`;
@@ -124,6 +203,7 @@ export function createQuiz({ getProgress, save, onLeave, openCase, showEditor, o
       picked = Number(b.dataset.pick); render();
     }));
     $("q-check")?.addEventListener("click", check);
+    mountTalks(card, () => ({ quizId: quiz.id, index: poolIndex(qi), answer: answers[qi] }));
     $("q-next")?.addEventListener("click", () => { qi += 1; picked = null; if (qi >= quiz.questions.length) finish(); render(); });
     $("q-reveal")?.addEventListener("click", () => { answers[qi] = { correct: false, revealed: true }; recordAnswer(); render(); });
     showEditor(x.type === "fix", x, Boolean(a));
@@ -256,6 +336,9 @@ export function createQuiz({ getProgress, save, onLeave, openCase, showEditor, o
   }
 
   const LINE = (x, n) => `line ${n}`;
+  /** A question's place in its quiz file: tests draw from a pool, so use the pool index. */
+  const poolIndex = (i) => (quiz.qids ? quiz.qids[i] : i);
+  const talkKey = (i) => `${quiz.id}:${poolIndex(i)}`;
   function verdict(x, a) {
     if (!a) return "You didn't answer this one before the try ended.";
     if (x.type === "fix") return a.correct ? "You fixed it: your query matched the answer key." : "You asked to see the fix instead of finishing it.";
@@ -315,6 +398,7 @@ export function createQuiz({ getProgress, save, onLeave, openCase, showEditor, o
             ${reviewBody(x, a)}
             <p class="rv-verdict ${state}">${esc(verdict(x, a))}</p>
             <div class="q-feedback ${ok ? "right" : "wrong"}"><strong>Why.</strong> ${md(x.explain)}</div>
+            ${talkHTML(`${quiz.id}:${attempt.qids[i]}`, a)}
             <button type="button" class="review-link" data-case="${x.review}">Practice this in case ${x.review} →</button>
           </div>
         </details>`;
@@ -331,6 +415,10 @@ export function createQuiz({ getProgress, save, onLeave, openCase, showEditor, o
       if (d.open) motion.rise([d.querySelector(".rv-body")], { y: -4, dur: 320 });
     }));
     card.querySelectorAll(".review-link[data-case]").forEach((b) => b.addEventListener("click", () => openCase(b.dataset.case)));
+    mountTalks(card, (key) => {
+      const idx = Number(key.split(":").pop());
+      return { quizId: quiz.id, index: idx, answer: ans[attempt.qids.indexOf(idx)] };
+    });
     $("rv-test").addEventListener("click", () => tests.restart(quiz));
     $("q-back").addEventListener("click", () => onLeave());
   }

@@ -22,6 +22,7 @@ from fastapi.staticfiles import StaticFiles
 
 from server import tutor  # loads .env first
 from server import accounts
+from server import dispute
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -203,6 +204,37 @@ def tutor_status(request: Request):
     who = f"user:{user['id']}" if user else visitor(request)
     return {"remaining": tutor.LIMITS.remaining(who), "sample": not tutor.os.environ.get("ANTHROPIC_API_KEY"),
             "signedIn": bool(user)}
+
+
+@app.post("/api/dispute")
+def dispute_reply(payload: dict, request: Request):
+    """Push back on a quiz or test answer. Counts as a tutor reply; never changes a score."""
+    if not same_site(request):
+        return refuse("Request blocked.", 403)
+    user = current_user(request)
+    if not user:
+        return refuse("Sign in to talk it through with the tutor.", 401)
+    who = f"user:{user['id']}"
+    try:
+        req = dispute.validate(payload)
+    except tutor.TutorError as e:
+        return JSONResponse({"error": str(e)}, status_code=e.status)
+    blocked = tutor.LIMITS.take(who)
+    if blocked:
+        return JSONResponse({"error": "The tutor has used up today's replies. They reset at midnight UTC.", "remaining": 0}, status_code=429)
+    try:
+        text, flagged, off_topic = dispute.reply(req)
+    except tutor.TutorError as e:
+        tutor.LIMITS.refund(who)
+        return JSONResponse({"error": str(e), "remaining": tutor.LIMITS.remaining(who)}, status_code=e.status)
+    if off_topic:
+        tutor.LIMITS.off_topic(who)
+    if flagged:
+        try:
+            accounts.add_feedback(user["id"], f"Flagged question: {req['quiz']['title']}, {req['q']['title']}", dispute.flag_text(req, text))
+        except accounts.AccountError:
+            pass  # the hourly feedback limit; the reply still goes through
+    return {"reply": text, "flagged": flagged, "remaining": tutor.LIMITS.remaining(who)}
 
 
 @app.post("/api/tutor")

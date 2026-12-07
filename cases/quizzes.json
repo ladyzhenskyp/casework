@@ -548,7 +548,7 @@
     "concept": "ASC, DESC and LIMIT",
     "review": "01",
     "title": "The five oldest",
-    "prompt": "This query should list the five oldest tickets that still need work. It returns five tickets from the last day of September. Which line has the bug?",
+    "prompt": "This query should list the five oldest tickets that still need work. Instead it returns five from September 30, the newest day in the data. Which line has the bug?",
     "lines": [
      "SELECT ticket_id, created_at",
      "FROM tickets",
