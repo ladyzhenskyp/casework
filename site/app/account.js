@@ -41,6 +41,14 @@ export function mergeProgress(local, server) {
     out.quizzes[id] = !s ? l : { ...s, best: Math.max(l.best ?? 0, s.best ?? 0), attempts: Math.max(l.attempts || 0, s.attempts || 0) };
   }
   out.tests = mergeTests(local.tests, server.tests);
+  // Unfinished quizzes: the most recently touched copy wins. Practice "seen" counts: the larger one.
+  out.sessions = { ...(server.sessions || {}) };
+  for (const [id, l] of Object.entries(local.sessions || {})) if (!out.sessions[id] || (l.at || "") > (out.sessions[id].at || "")) out.sessions[id] = l;
+  out.practiceSeen = structuredClone(server.practiceSeen || {});
+  for (const [lv, seen] of Object.entries(local.practiceSeen || {})) {
+    const o = (out.practiceSeen[lv] ||= {});
+    for (const [k, n] of Object.entries(seen)) o[k] = Math.max(o[k] || 0, n);
+  }
   out.settings = { ...(local.settings || {}), ...(server.settings || {}) };
   out.last = local.last || server.last || null;
   return out;

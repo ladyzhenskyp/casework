@@ -34,6 +34,7 @@ let loadingDoc = false;
 let tutor = null;
 let QUIZZES = []; // practice quizzes
 let TESTS = [];   // one test per level; passing it opens the next level
+let POOLS = [];   // extra practice questions, used only by fresh practice
 let DRILL_SETS = [];
 const DRILLS = {}; // drill id -> drill (drills work like small cases)
 let mode = "case"; // case | quiz | picker | locked
@@ -46,6 +47,7 @@ let levels = null; // level tests and locks (levels.js)
 let pendingUnlock = []; // levels a test just opened, animated on the next case-list draw
 const levelName = (lv) => LEVELS.find(([k]) => k === lv)?.[1] || lv;
 const TEST_SVG = '<svg viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M3 2.5h6v7.5H3zM4.6 5h2.8M4.6 7h2" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round"/></svg>';
+const SPARK_SVG = '<svg viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M6 1.5v3M6 7.5v3M1.5 6h3M7.5 6h3M3 3l1.2 1.2M7.8 7.8 9 9M9 3 7.8 4.2M4.2 7.8 3 9" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>';
 const LOCK_SVG = '<svg viewBox="0 0 12 12" fill="none" aria-hidden="true"><rect x="2.5" y="5.5" width="7" height="5" rx="1.2" stroke="currentColor" stroke-width="1.3"/><path d="M4 5.5V4a2 2 0 0 1 4 0v1.5" stroke="currentColor" stroke-width="1.3"/></svg>';
 const lastRun = {}; // case id -> short description of the latest run, for the tutor
 
@@ -118,11 +120,12 @@ function renderNav() {
     const lockTxt = levels.lockedBy(lv) ? " (locked)" : "";
     const opts = CASES.filter((c) => c.level === lv).map((c) => `<option value="${c.id}"${lockedOpt(lv)}>${c.id}. ${esc(c.title)}${lockTxt || (caseState(c.id).status === "solved" ? " (solved)" : "")}</option>`)
       .concat(DRILL_SETS.some((d) => d.level === lv) ? [`<option value="drills-${lv}"${lockedOpt(lv)}>${name} drills${lockTxt}</option>`] : [])
+      .concat(practicePool(lv).length ? [`<option value="practice-${lv}"${lockedOpt(lv)}>${name} fresh practice${lockTxt}</option>`] : [])
       .concat(QUIZZES.filter((q) => q.level === lv).map((q) => `<option value="quiz-${q.id}"${lockedOpt(lv)}>${esc(q.title)}${lockTxt}</option>`))
       .concat(levels.testFor(lv) ? [`<option value="${levels.testFor(lv).id}"${lockedOpt(lv)}>${esc(levels.testFor(lv).title)}${levels.passed(lv) ? " (passed)" : lockTxt}</option>`] : []);
     return `<optgroup label="${name}">${opts.join("")}</optgroup>`;
   }).join("") + (isDrill(current) ? `<option value="${current.id}">Drill: ${esc(current.title)}</option>` : "");
-  if (inQuiz) sel.value = quiz.id.startsWith("test-") ? quiz.id : `quiz-${quiz.id}`;
+  if (inQuiz) sel.value = quiz.id.startsWith("test-") || quiz.id.startsWith("practice-") ? quiz.id : `quiz-${quiz.id}`;
   else if (mode === "picker") sel.value = `drills-${pickerLevel}`;
   else if (current) sel.value = current.id;
   const solved = CASES.filter((c) => caseState(c.id).status === "solved").length;
@@ -148,7 +151,13 @@ function renderQuizMenu() {
       return lock ? `<div class="qm-group"><h4>${name}</h4><p class="qm-note">${LOCK_SVG}Opens after the ${esc(lock.title)}</p></div>`
         : `<div class="qm-group"><h4>${name}</h4><p class="qm-note">Quizzes for this level are on the way.</p></div>`;
     }
-    return `<div class="qm-group"><h4>${name}${lock ? `<span class="qm-locked">${LOCK_SVG}Opens after the ${esc(lock.title)}</span>` : ""}</h4>` + qs.map((q, i) => {
+    const pool = practicePool(lv);
+    const seen = Object.keys(progress.practiceSeen?.[lv] || {}).filter((k) => pool.some((x) => x.key === k)).length;
+    const pbest = progress.quizzes?.[`practice-${lv}`]?.last;
+    const fresh = `<button type="button" role="menuitem" class="qm-item fresh" data-practice="${lv}" ${lock ? "disabled" : ""} ${quiz?.active && quiz.id === `practice-${lv}` ? 'aria-current="true"' : ""}>
+        <span class="ic">${SPARK_SVG}</span><span class="t">Fresh practice<small>6 questions you haven't seen yet · seen ${seen} of ${pool.length}</small></span>
+        <span class="s${pbest == null ? " none" : ""}">${pbest == null ? "–" : `${pbest}/6`}</span></button>`;
+    return `<div class="qm-group"><h4>${name}${lock ? `<span class="qm-locked">${LOCK_SVG}Opens after the ${esc(lock.title)}</span>` : ""}</h4>` + fresh + '<p class="qm-sub">Fixed sets</p>' + qs.map((q, i) => {
       const best = progress.quizzes?.[q.id]?.best;
       const here = quiz?.active && quiz.id === q.id;
       return `<button type="button" role="menuitem" class="qm-item" data-quiz="${q.id}" ${lock ? "disabled" : ""} ${here ? 'aria-current="true"' : ""}>
@@ -158,6 +167,7 @@ function renderQuizMenu() {
   });
   menu.innerHTML = groups.join("") + '<p class="qm-foot">Practice quizzes: retake any time. They don\'t unlock anything; each level\'s test does.</p>';
   menu.querySelectorAll(".qm-item[data-quiz]").forEach((b) => b.addEventListener("click", () => { setQuizMenu(false); openQuiz(b.dataset.quiz); }));
+  menu.querySelectorAll(".qm-item[data-practice]").forEach((b) => b.addEventListener("click", () => { setQuizMenu(false); openPractice(b.dataset.practice); }));
 }
 function setQuizMenu(open, { focus = false } = {}) {
   const btn = $("quiz-menu-btn"), menu = $("quiz-menu");
@@ -312,9 +322,13 @@ function openTest(id) {
   const t = TESTS.find((x) => x.id === id);
   if (!t) return;
   if (levels.lockedBy(t.level)) { showLocked(t.level); return; }
-  const qids = levels.pickVersion(t);
+  // A try left partway (a refresh, a new deploy) picks up where it was, with the same questions.
+  const saved = progress.sessions?.[t.id];
+  const last = levels.testState(t.id).attempts.at(-1);
+  const resume = saved && last && last.score === null && JSON.stringify(saved.qids) === JSON.stringify(last.qids) ? saved : null;
+  const qids = resume ? resume.qids : levels.pickVersion(t);
   setMode("quiz");
-  quiz.start({ ...t, qids, questions: qids.map((i) => t.questions[i]) });
+  quiz.start({ ...t, qids, questions: qids.map((i) => t.questions[i]) }, { resume });
   history.replaceState(null, "", `#${t.id}`);
   renderNav();
   if (booted) motion.switchIn();
@@ -332,12 +346,43 @@ function openTestReview(id, idx) {
   if (booted) motion.switchIn();
 }
 
+/* ---------------- fresh practice: a new set of questions each time ---------------- */
+/** Every practice question for a level: its quizzes plus the extra pool, each with where it came from. */
+function practicePool(level) {
+  return [...QUIZZES, ...POOLS].filter((q) => q.level === level)
+    .flatMap((qz) => qz.questions.map((question, index) => ({ question, key: `${qz.id}:${index}`, origin: { quizId: qz.id, index } })));
+}
+function openPractice(level, { fresh = false } = {}) {
+  const pool = practicePool(level);
+  if (!pool.length) return;
+  if (levels.lockedBy(level)) { showLocked(level); return; }
+  const id = `practice-${level}`;
+  const saved = fresh ? null : progress.sessions?.[id];
+  let picked;
+  const resuming = Boolean(saved?.keys?.every((k) => pool.some((x) => x.key === k)));
+  if (resuming) picked = saved.keys.map((k) => pool.find((x) => x.key === k));
+  else {
+    const seen = progress.practiceSeen?.[level] || {};
+    picked = pool.map((x) => ({ x, n: seen[x.key] || 0, r: Math.random() })).sort((a, b) => a.n - b.n || a.r - b.r).slice(0, 6).map((y) => y.x);
+  }
+  const name = levelName(level);
+  setMode("quiz");
+  quiz.start({ id, kind: "practice", level, title: `${name} practice`,
+    intro: `Six questions drawn from all ${pool.length} ${name} practice questions, starting with ones you haven't seen. Each start is a new set.`,
+    questions: picked.map((x) => x.question), keys: picked.map((x) => x.key), origins: picked.map((x) => x.origin) },
+  { resume: resuming ? saved : null });
+  history.replaceState(null, "", `#practice-${level}`);
+  renderNav();
+  window.scrollTo(0, 0);
+  if (booted) motion.switchIn();
+}
+
 function openQuiz(id) {
   const qz = QUIZZES.find((q) => q.id === id);
   if (!qz) return;
   if (levels.lockedBy(qz.level)) { showLocked(qz.level); return; }
   setMode("quiz");
-  quiz.start(qz);
+  quiz.start(qz, { resume: progress.sessions?.[qz.id] || null });
   history.replaceState(null, "", `#quiz-${qz.id}`);
   renderNav();
   if (booted) motion.switchIn();
@@ -785,6 +830,7 @@ async function main() {
   $("case-select").addEventListener("change", (e) => {
     const v = e.target.value;
     if (v.startsWith("test-")) openTest(v);
+    else if (v.startsWith("practice-")) openPractice(v.slice(9));
     else if (v.startsWith("quiz-")) openQuiz(v.slice(5));
     else if (v.startsWith("drills-")) openDrills(v.slice(7));
     else openCase(v);
@@ -802,8 +848,9 @@ async function main() {
     fetch("/drills.json").then((r) => (r.ok ? r.json() : [])).catch(() => []),
     fetch("/api/config").then((r) => (r.ok ? r.json() : {})).catch(() => ({})),
   ]);
-  QUIZZES = allQuizzes.filter((q) => q.kind !== "test");
+  QUIZZES = allQuizzes.filter((q) => !q.kind);
   TESTS = allQuizzes.filter((q) => q.kind === "test");
+  POOLS = allQuizzes.filter((q) => q.kind === "pool");
   for (const set of DRILL_SETS) for (const d of set.drills) DRILLS[d.id] = d;
   levels = createLevels({ levels: LEVELS, getProgress: () => progress, getCases: () => CASES, getDrills: () => Object.values(DRILLS), getTests: () => TESTS });
   levels.setLocks(config.levelLocks);
@@ -816,7 +863,7 @@ async function main() {
       try { localStorage.setItem(STORE_KEY, JSON.stringify(progress)); } catch { /* keep in memory */ }
     },
     clearLocal: () => { try { localStorage.removeItem(STORE_KEY); } catch { /* nothing saved */ } },
-    getPlace: () => mode === "quiz" ? ([...QUIZZES, ...TESTS].find((q) => q.id === quiz.id)?.title || "A quiz")
+    getPlace: () => mode === "quiz" ? ([...QUIZZES, ...TESTS].find((q) => q.id === quiz.id)?.title || (quiz.id?.startsWith("practice-") ? `${levelName(quiz.id.slice(9))} practice` : "A quiz"))
       : mode === "locked" ? "A locked level"
       : mode === "picker" ? `${LEVELS.find(([k]) => k === pickerLevel)?.[1] || ""} drills`
       : current ? `${isDrill(current) ? "Drill" : `Case ${current.id}`}: ${current.title}` : "The workspace",
@@ -831,6 +878,20 @@ async function main() {
     onChange: () => {},
     getQuery: () => view.state.doc.toString(),
     discuss: { user: () => account.user, signIn: () => account.openAuth("signin") },
+    session: {
+      save: (snap) => { (progress.sessions ||= {})[snap.id] = snap; saveProgress(); },
+      clear: (id) => { if (progress.sessions?.[id]) { delete progress.sessions[id]; saveProgress(); } },
+    },
+    practice: {
+      begin: (qz) => { const seen = ((progress.practiceSeen ||= {})[qz.level] ||= {}); for (const k of qz.keys) seen[k] = (seen[k] || 0) + 1; },
+      again: (qz) => { if (progress.sessions?.[qz.id]) { delete progress.sessions[qz.id]; saveProgress(); } openPractice(qz.level, { fresh: true }); },
+      seenText: (qz) => {
+        const pool = practicePool(qz.level);
+        const seen = Object.keys(progress.practiceSeen?.[qz.level] || {}).filter((k) => pool.some((x) => x.key === k)).length;
+        const unseen = qz.keys.filter((k) => !progress.practiceSeen?.[qz.level]?.[k]).length;
+        return `${unseen} of these ${qz.keys.length} are new to you. You've seen ${seen} of ${pool.length} ${levelName(qz.level)} practice questions so far.`;
+      },
+    },
     test: {
       info: (qz) => {
         const s = levels.testState(qz.id);
@@ -875,8 +936,10 @@ async function main() {
   const drillHash = (location.hash.match(/#drill-([a-z]+\d+)/) || [])[1];
   const drillsHash = (location.hash.match(/#drills-([a-z]+)/) || [])[1];
   const testHash = (location.hash.match(/#(test-[a-z]+)/) || [])[1];
+  const practiceHash = (location.hash.match(/#practice-([a-z]+)/) || [])[1];
   openCase(drillHash || fromHash || (findItem(progress.last) ? progress.last : CASES[0].id));
   if (testHash) openTest(testHash);
+  else if (practiceHash) openPractice(practiceHash);
   else if (quizHash) openQuiz(quizHash);
   else if (drillsHash) openDrills(drillsHash);
   selectTab("hints");
@@ -903,7 +966,9 @@ addEventListener("hashchange", () => {
   const did = (location.hash.match(/#drill-([a-z]+\d+)/) || [])[1];
   const dlv = (location.hash.match(/#drills-([a-z]+)/) || [])[1];
   const tid = (location.hash.match(/#(test-[a-z]+)/) || [])[1];
-  if (tid) { if (!(quiz?.active && quiz.id === tid)) openTest(tid); }
+  const plv = (location.hash.match(/#practice-([a-z]+)/) || [])[1];
+  if (plv) { if (!(quiz?.active && quiz.id === `practice-${plv}`)) openPractice(plv); }
+  else if (tid) { if (!(quiz?.active && quiz.id === tid)) openTest(tid); }
   else if (did) { if (current?.id !== did || mode !== "case") openCase(did); }
   else if (dlv) { if (mode !== "picker" || pickerLevel !== dlv) openDrills(dlv); }
   else if (qid && !(quiz?.active && quiz.id === qid)) openQuiz(qid);

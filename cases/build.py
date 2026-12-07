@@ -119,9 +119,9 @@ def build_drills(con):
 
 def build_quizzes(con):
     """Verify every quiz answer that can be checked by running SQL, then write quizzes.json."""
-    from quizzes import QUIZZES, TESTS
+    from quizzes import QUIZZES, TESTS, POOLS
     out = []
-    for quiz in QUIZZES + TESTS:
+    for quiz in QUIZZES + TESTS + POOLS:
         qs = []
         for i, q in enumerate(quiz["questions"], 1):
             q = dict(q)

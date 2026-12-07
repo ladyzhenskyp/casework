@@ -20,7 +20,7 @@ function miniTable({ columns, rows }) {
     `<tbody>${rows.map((r) => `<tr>${r.map(cell).join("")}</tr>`).join("")}</tbody></table>`;
 }
 
-export function createQuiz({ getProgress, save, onLeave, openCase, showEditor, onChange, getQuery, test: tests, discuss }) {
+export function createQuiz({ getProgress, save, onLeave, openCase, showEditor, onChange, getQuery, test: tests, discuss, session, practice }) {
   let quiz = null;
   let qi = -1;          // -1 intro, questions.length = results
   let answers = [];     // per question: { picked, correct, revealed }
@@ -110,10 +110,23 @@ export function createQuiz({ getProgress, save, onLeave, openCase, showEditor, o
   const state = () => ((getProgress().quizzes ||= {})[quiz.id] ||= { best: null, attempts: 0 });
   const q = () => quiz.questions[qi];
 
-  function start(qz) {
-    quiz = qz; qi = -1; answers = []; picked = null; outcome = null;
+  let resumed = false;  // this run was picked back up after a refresh
+  /** Start a quiz, or pick one back up where it was left (after a refresh or a new deploy). */
+  function start(qz, { resume = null } = {}) {
+    quiz = qz; qi = -1; answers = []; picked = null; outcome = null; resumed = false;
+    if (resume && resume.qi >= 0 && resume.qi < qz.questions.length) {
+      qi = resume.qi; answers = (resume.answers || []).slice(0, qz.questions.length); resumed = true;
+    }
     render();
   }
+
+  /** Save where this run is, so a refresh doesn't start it over. Cleared when it finishes. */
+  function persist() {
+    if (!quiz || quiz.review || qi < 0 || qi >= quiz.questions.length) return;
+    session?.save({ id: quiz.id, kind: quiz.kind || "quiz", level: quiz.level, qi, answers,
+      ...(quiz.qids ? { qids: quiz.qids } : {}), ...(quiz.keys ? { keys: quiz.keys } : {}), at: new Date().toISOString() });
+  }
+  const isPractice = () => quiz?.kind === "practice";
 
   function dots() {
     return `<div class="q-dots" aria-hidden="true">${quiz.questions.map((_, i) => {
@@ -133,13 +146,16 @@ export function createQuiz({ getProgress, save, onLeave, openCase, showEditor, o
     } else if (qi === -1) {
       const s = state();
       card.innerHTML = `
-        <div class="tags"><span class="tag case">Quiz</span><span class="tag lvl-${quiz.level}">${esc(quiz.title.replace(" quiz", ""))}</span><span class="tag">${quiz.questions.length} questions</span></div>
+        <div class="tags"><span class="tag case">${isPractice() ? "Fresh practice" : "Quiz"}</span><span class="tag lvl-${quiz.level}">${esc(quiz.title.replace(" quiz", "").replace(" practice", ""))}</span><span class="tag">${quiz.questions.length} questions</span></div>
         <h1>${esc(quiz.title)}</h1>
         <p class="prompt">${esc(quiz.intro)}</p>
         <ul class="q-topics">${quiz.questions.map((x) => `<li><span>${TYPE_LABEL[x.type]}</span>${esc(x.concept)}</li>`).join("")}</ul>
         ${s.best !== null ? `<p class="q-best">Your best score: ${s.best} of ${quiz.questions.length}</p>` : ""}
-        <div class="q-actions"><button type="button" class="next-btn" id="q-start">Start quiz</button></div>`;
-      $("q-start").addEventListener("click", () => { qi = 0; render(); });
+        ${isPractice() ? `<p class="q-best">${esc(practice.seenText(quiz))}</p>` : ""}
+        <div class="q-actions"><button type="button" class="next-btn" id="q-start">Start${isPractice() ? "" : " quiz"}</button>
+          ${isPractice() ? '<button type="button" class="ghost" id="q-redraw">Draw a different set</button>' : ""}</div>`;
+      $("q-start").addEventListener("click", () => { if (isPractice()) practice.begin(quiz); qi = 0; persist(); save(); render(); });
+      $("q-redraw")?.addEventListener("click", () => practice.again(quiz));
     } else if (qi >= quiz.questions.length) {
       if (isTest()) renderTestResults(card); else renderResults(card);
     } else {
@@ -194,18 +210,20 @@ export function createQuiz({ getProgress, save, onLeave, openCase, showEditor, o
         <div class="tags"><span class="tag case">${esc(quiz.title)}</span><span class="tag">Question ${qi + 1} of ${quiz.questions.length}</span><span class="tag">${TYPE_LABEL[x.type]}</span></div>
         ${dots()}
       </div>
+      ${resumed ? `<p class="q-resumed">Picked up where you left off.${isTest() ? "" : ' <button type="button" class="review-link" id="q-restart">Start over</button>'}</p>` : ""}
       <h1>${esc(x.title)}</h1>
       <p class="prompt">${md(x.prompt)}</p>
       ${body}
       ${foot}`;
+    $("q-restart")?.addEventListener("click", () => { session?.clear(quiz.id); if (isPractice()) practice.again(quiz); else start(quiz); });
 
     card.querySelectorAll("[data-pick]").forEach((b) => b.addEventListener("click", () => {
       picked = Number(b.dataset.pick); render();
     }));
     $("q-check")?.addEventListener("click", check);
-    mountTalks(card, () => ({ quizId: quiz.id, index: poolIndex(qi), answer: answers[qi] }));
-    $("q-next")?.addEventListener("click", () => { qi += 1; picked = null; if (qi >= quiz.questions.length) finish(); render(); });
-    $("q-reveal")?.addEventListener("click", () => { answers[qi] = { correct: false, revealed: true }; recordAnswer(); render(); });
+    mountTalks(card, () => ({ quizId: origin(qi).quizId, index: origin(qi).index, answer: answers[qi] }));
+    $("q-next")?.addEventListener("click", () => { qi += 1; picked = null; resumed = false; if (qi >= quiz.questions.length) finish(); else persist(); render(); });
+    $("q-reveal")?.addEventListener("click", () => { answers[qi] = { correct: false, revealed: true }; recordAnswer(); persist(); render(); });
     showEditor(x.type === "fix", x, Boolean(a));
   }
 
@@ -214,13 +232,14 @@ export function createQuiz({ getProgress, save, onLeave, openCase, showEditor, o
     if (picked === null) return;
     answers[qi] = { picked, correct: picked === x.answer };
     recordAnswer();
+    persist();
     render();
   }
 
   /** Called by the workspace after a run during a fix question. */
   function fixResult(result) {
     if (!quiz || qi < 0 || qi >= quiz.questions.length || q().type !== "fix" || answers[qi]) return;
-    if (result.match) { answers[qi] = { correct: true }; recordAnswer(); render(); }
+    if (result.match) { answers[qi] = { correct: true }; recordAnswer(); persist(); render(); }
   }
 
   /** Tests keep every answer (and the query behind a fix), so a try can be reviewed later. */
@@ -234,6 +253,7 @@ export function createQuiz({ getProgress, save, onLeave, openCase, showEditor, o
 
   function finish() {
     const score = answers.filter((a) => a?.correct).length;
+    session?.clear(quiz.id);
     if (isTest()) {
       outcome = { score, passed: score >= quiz.pass_mark, ...tests.finish(quiz, score) };
       save();
@@ -264,11 +284,11 @@ export function createQuiz({ getProgress, save, onLeave, openCase, showEditor, o
           <button type="button" class="review-link" data-case="${x.review}">Review case ${x.review}</button></li>`;
       }).join("")}</ul>
       <div class="q-actions">
-        <button type="button" class="next-btn" id="q-retake">Retake quiz</button>
+        <button type="button" class="next-btn" id="q-retake">${isPractice() ? "New set of questions" : "Retake quiz"}</button>
         <button type="button" class="ghost" id="q-back">Back to the cases</button>
       </div>`;
     card.querySelectorAll(".review-link").forEach((b) => b.addEventListener("click", () => openCase(b.dataset.case)));
-    $("q-retake").addEventListener("click", () => start(quiz));
+    $("q-retake").addEventListener("click", () => (isPractice() ? practice.again(quiz) : start(quiz)));
     $("q-back").addEventListener("click", () => onLeave());
   }
 
@@ -292,7 +312,7 @@ export function createQuiz({ getProgress, save, onLeave, openCase, showEditor, o
           <span class="tr ${t.left ? "left" : t.passed ? "pass" : "fail"}">${t.left ? "Left partway" : `${t.score} of ${t.size}${t.passed ? " · Passed" : ""}`}</span>
           ${t.hasAnswers ? `<button type="button" class="review-link" data-try="${t.n - 1}">Review answers →</button>` : '<span class="tna">Answers not saved</span>'}</li>`).reverse().join("")}</ol>` : ""}`;
     card.querySelectorAll("[data-try]").forEach((b) => b.addEventListener("click", () => tests.openReview(quiz.id, Number(b.dataset.try))));
-    $("q-start").addEventListener("click", () => { tests.begin(quiz); save(); qi = 0; render(); });
+    $("q-start").addEventListener("click", () => { tests.begin(quiz); qi = 0; persist(); save(); render(); });
     $("q-back").addEventListener("click", () => onLeave());
   }
 
@@ -337,8 +357,9 @@ export function createQuiz({ getProgress, save, onLeave, openCase, showEditor, o
 
   const LINE = (x, n) => `line ${n}`;
   /** A question's place in its quiz file: tests draw from a pool, so use the pool index. */
-  const poolIndex = (i) => (quiz.qids ? quiz.qids[i] : i);
-  const talkKey = (i) => `${quiz.id}:${poolIndex(i)}`;
+  /** Where a question lives in quizzes.json: tests use pool indexes, fresh practice mixes several quizzes. */
+  const origin = (i) => (quiz.origins ? quiz.origins[i] : { quizId: quiz.id, index: quiz.qids ? quiz.qids[i] : i });
+  const talkKey = (i) => `${origin(i).quizId}:${origin(i).index}`;
   function verdict(x, a) {
     if (!a) return "You didn't answer this one before the try ended.";
     if (x.type === "fix") return a.correct ? "You fixed it: your query matched the answer key." : "You asked to see the fix instead of finishing it.";
