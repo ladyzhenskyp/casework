@@ -160,7 +160,7 @@ def build_quizzes(con):
                     pass
                 q["expected"] = {"columns": cols, "rows": sorted(rows, key=lambda r: json.dumps(r))}
                 print(f"{tag} fix: {len(rows)} expected rows")
-                del q["solution"]
+                q["fixed"] = q.pop("solution")  # shown in answer reviews, after the question is done
             qs.append(q)
         extra = {k: quiz[k] for k in ("kind", "size", "pass_mark") if k in quiz}
         if extra.get("kind") == "test":

@@ -82,7 +82,8 @@
        null
       ]
      ]
-    }
+    },
+    "fixed": "SELECT DISTINCT trim(lower(replace(category, '-issue', ''))) AS clean\nFROM tickets"
    },
    {
     "type": "predict",
@@ -332,7 +333,8 @@
        5
       ]
      ]
-    }
+    },
+    "fixed": "SELECT org_id, COUNT(*) AS urgent_tickets\nFROM tickets\nWHERE priority = 'urgent'\nGROUP BY org_id\nHAVING COUNT(*) > 4"
    },
    {
     "type": "predict",
@@ -703,7 +705,8 @@
        1
       ]
      ]
-    }
+    },
+    "fixed": "SELECT ticket_id, date_diff('day', created_at, solved_at) AS days_to_solve\nFROM tickets\nWHERE solved_at IS NOT NULL\n  AND created_at >= DATE '2026-09-29'"
    },
    {
     "type": "spot",
@@ -1011,7 +1014,8 @@
        "enterprise"
       ]
      ]
-    }
+    },
+    "fixed": "SELECT t.ticket_id, c.plan_tier\nFROM tickets t\nJOIN helpdesk_orgs h ON h.org_id = t.org_id\nJOIN customers c ON c.customer_id = h.crm_customer_id\nWHERE t.priority = 'urgent'\n  AND t.created_at >= DATE '2026-09-24'"
    }
   ]
  },
@@ -1233,7 +1237,8 @@
        11
       ]
      ]
-    }
+    },
+    "fixed": "WITH org_counts AS (\n  SELECT org_id, COUNT(*) AS tickets\n  FROM tickets\n  WHERE created_at >= DATE '2026-09-01'\n  GROUP BY org_id\n),\nbusy AS (\n  SELECT org_id, tickets FROM org_counts WHERE tickets > 10\n)\nSELECT org_id, tickets FROM busy"
    },
    {
     "type": "choice",
@@ -1380,7 +1385,8 @@
        3255
       ]
      ]
-    }
+    },
+    "fixed": "SELECT\n  CASE\n    WHEN date_diff('day', created_at, solved_at) <= 1 THEN 'same or next day'\n    ELSE 'slower'\n  END AS speed,\n  COUNT(*) AS tickets\nFROM tickets\nWHERE solved_at IS NOT NULL\nGROUP BY speed"
    },
    {
     "type": "predict",
@@ -1773,7 +1779,8 @@
        "2026-09-27 14:12:55"
       ]
      ]
-    }
+    },
+    "fixed": "SELECT ticket_id, created_at\nFROM tickets\nWHERE priority = 'urgent'\n  AND created_at >= DATE '2026-09-25'"
    },
    {
     "type": "choice",
@@ -2111,7 +2118,8 @@
        "Victor Vega"
       ]
      ]
-    }
+    },
+    "fixed": "SELECT t.ticket_id, a.agent_name\nFROM tickets t\nJOIN agents a ON a.agent_id = t.assignee_id\nWHERE t.priority = 'urgent'\n  AND t.status IN ('open', 'pending')"
    }
   ]
  },
@@ -2225,7 +2233,8 @@
        54
       ]
      ]
-    }
+    },
+    "fixed": "SELECT channel, priority, COUNT(*) AS tickets\nFROM tickets\nGROUP BY channel, priority"
    },
    {
     "type": "predict",
@@ -2523,7 +2532,8 @@
        13
       ]
      ]
-    }
+    },
+    "fixed": "WITH counts AS (\n  SELECT org_id, COUNT(*) AS tickets\n  FROM tickets\n  WHERE created_at >= DATE '2026-08-01' AND created_at < DATE '2026-09-01'\n  GROUP BY org_id\n)\nSELECT org_id, tickets FROM counts WHERE tickets > 12"
    },
    {
     "type": "predict",

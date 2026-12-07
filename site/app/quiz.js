@@ -3,6 +3,7 @@
 // and checker; the rest are answered on the card. The tutor is off in quizzes.
 
 import { renderMarkdown } from "./tutor.js";
+import * as motion from "./motion.js";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -19,12 +20,13 @@ function miniTable({ columns, rows }) {
     `<tbody>${rows.map((r) => `<tr>${r.map(cell).join("")}</tr>`).join("")}</tbody></table>`;
 }
 
-export function createQuiz({ getProgress, save, onLeave, openCase, showEditor, onChange, test: tests }) {
+export function createQuiz({ getProgress, save, onLeave, openCase, showEditor, onChange, getQuery, test: tests }) {
   let quiz = null;
   let qi = -1;          // -1 intro, questions.length = results
   let answers = [];     // per question: { picked, correct, revealed }
   let picked = null;
   let outcome = null;   // after a test: { score, passed, opened: [levels] }
+  let onlyMissed = false; // review filter
 
   const isTest = () => quiz?.kind === "test";
   const state = () => ((getProgress().quizzes ||= {})[quiz.id] ||= { best: null, attempts: 0 });
@@ -45,8 +47,10 @@ export function createQuiz({ getProgress, save, onLeave, openCase, showEditor, o
 
   function render() {
     const card = $("quiz-card");
-    if (qi === -1 || qi >= quiz.questions.length) showEditor(false);
-    if (qi === -1 && isTest()) {
+    if (qi < 0 || qi >= quiz.questions.length) showEditor(false);
+    if (qi === -2) {
+      renderReview(card);
+    } else if (qi === -1 && isTest()) {
       renderTestIntro(card);
     } else if (qi === -1) {
       const s = state();
@@ -121,7 +125,7 @@ export function createQuiz({ getProgress, save, onLeave, openCase, showEditor, o
     }));
     $("q-check")?.addEventListener("click", check);
     $("q-next")?.addEventListener("click", () => { qi += 1; picked = null; if (qi >= quiz.questions.length) finish(); render(); });
-    $("q-reveal")?.addEventListener("click", () => { answers[qi] = { correct: false, revealed: true }; render(); });
+    $("q-reveal")?.addEventListener("click", () => { answers[qi] = { correct: false, revealed: true }; recordAnswer(); render(); });
     showEditor(x.type === "fix", x, Boolean(a));
   }
 
@@ -129,13 +133,23 @@ export function createQuiz({ getProgress, save, onLeave, openCase, showEditor, o
     const x = q();
     if (picked === null) return;
     answers[qi] = { picked, correct: picked === x.answer };
+    recordAnswer();
     render();
   }
 
   /** Called by the workspace after a run during a fix question. */
   function fixResult(result) {
     if (!quiz || qi < 0 || qi >= quiz.questions.length || q().type !== "fix" || answers[qi]) return;
-    if (result.match) { answers[qi] = { correct: true }; render(); }
+    if (result.match) { answers[qi] = { correct: true }; recordAnswer(); render(); }
+  }
+
+  /** Tests keep every answer (and the query behind a fix), so a try can be reviewed later. */
+  function recordAnswer() {
+    if (!isTest() || quiz.review) return;
+    const a = { ...answers[qi] };
+    if (q().type === "fix" && a.correct) a.query = String(getQuery?.() || "").slice(0, 2000);
+    tests.record(quiz, qi, a);
+    save();
   }
 
   function finish() {
@@ -192,7 +206,12 @@ export function createQuiz({ getProgress, save, onLeave, openCase, showEditor, o
         <li><span>3</span>${info.tries ? `This is try ${info.tries + 1}. You'll get questions you haven't seen yet where possible.` : "At the end you'll see what you missed, with links to the cases that teach it."}</li>
       </ul>
       <div class="q-actions"><button type="button" class="next-btn" id="q-start">${info.tries ? "Start a new version" : "Start test"}</button>
-        <button type="button" class="ghost" id="q-back">Not yet</button></div>`;
+        <button type="button" class="ghost" id="q-back">Not yet</button></div>
+      ${info.attempts.length ? `<h2 class="t-tries-h">Your tries</h2><ol class="t-tries">${info.attempts.map((t) => `
+        <li><span class="tn">Try ${t.n}</span><span class="tw">${esc(t.when)}</span>
+          <span class="tr ${t.left ? "left" : t.passed ? "pass" : "fail"}">${t.left ? "Left partway" : `${t.score} of ${t.size}${t.passed ? " · Passed" : ""}`}</span>
+          ${t.hasAnswers ? `<button type="button" class="review-link" data-try="${t.n - 1}">Review answers →</button>` : '<span class="tna">Answers not saved</span>'}</li>`).reverse().join("")}</ol>` : ""}`;
+    card.querySelectorAll("[data-try]").forEach((b) => b.addEventListener("click", () => tests.openReview(quiz.id, Number(b.dataset.try))));
     $("q-start").addEventListener("click", () => { tests.begin(quiz); save(); qi = 0; render(); });
     $("q-back").addEventListener("click", () => onLeave());
   }
@@ -219,16 +238,105 @@ export function createQuiz({ getProgress, save, onLeave, openCase, showEditor, o
       <div class="q-actions">
         ${passed && next ? `<button type="button" class="next-btn" id="t-next">Go to ${esc(next.name)}</button>` : ""}
         ${passed ? "" : '<button type="button" class="next-btn" id="t-again">Try a new version</button>'}
+        <button type="button" class="ghost" id="t-review">Review my answers</button>
         <button type="button" class="ghost" id="q-back">Back to the cases</button>
       </div>`;
     card.querySelectorAll(".review-link").forEach((b) => b.addEventListener("click", () => openCase(b.dataset.case)));
     $("t-next")?.addEventListener("click", () => next.go());
     $("t-again")?.addEventListener("click", () => tests.restart(quiz));
+    $("t-review").addEventListener("click", () => tests.openReview(quiz.id, tests.lastTry(quiz.id)));
     $("q-back").addEventListener("click", () => onLeave());
     if (passed) tests.celebrate?.(card.querySelector(".t-seal"));
   }
 
+  /* ---------- reviewing a past try ---------- */
+  function review(def, idx) {
+    quiz = { ...def, review: { idx } }; qi = -2; answers = []; picked = null; outcome = null; onlyMissed = false;
+    render();
+  }
+
+  const LINE = (x, n) => `line ${n}`;
+  function verdict(x, a) {
+    if (!a) return "You didn't answer this one before the try ended.";
+    if (x.type === "fix") return a.correct ? "You fixed it: your query matched the answer key." : "You asked to see the fix instead of finishing it.";
+    const name = (i) => (x.type === "spot" ? LINE(x, i) : `option ${LETTERS[i]}`);
+    return a.correct ? `You picked ${name(a.picked)}, which is right.` : `You picked ${name(a.picked)}. The answer is ${name(x.answer)}.`;
+  }
+
+  function reviewBody(x, a) {
+    const mark = (isAns, isPick) => [isAns ? "answer" : "", isPick && !isAns ? "picked missed" : ""].join(" ");
+    const chip = (isAns, isPick) => (isAns && isPick ? '<span class="rv-chip ok">Your answer</span>'
+      : isAns ? '<span class="rv-chip ok">Right answer</span>' : isPick ? '<span class="rv-chip no">Your answer</span>' : "");
+    const p = a && !a.revealed ? a.picked : null;
+    if (x.type === "spot") {
+      return `<ol class="q-lines rv">${x.lines.map((l, i) => {
+        const n = i + 1;
+        return `<li><div class="rv-line ${mark(n === x.answer, p === n)}"><span class="ln">${n}</span><code>${esc(l)}</code>${chip(n === x.answer, p === n)}</div></li>`;
+      }).join("")}</ol>`;
+    }
+    if (x.type === "choice") {
+      return `<div class="q-options">${x.options.map((o, i) => `<div class="q-opt rv ${mark(i === x.answer, p === i)}"><span class="letter">${LETTERS[i]}</span><span>${md(o)}</span>${chip(i === x.answer, p === i)}</div>`).join("")}</div>`;
+    }
+    if (x.type === "predict") {
+      return `<pre class="q-code"><code>${esc(x.code)}</code></pre><div class="q-options tables">${x.options.map((o, i) =>
+        `<div class="q-opt rv ${mark(i === x.answer, p === i)}"><span class="letter">${LETTERS[i]}</span><div class="mini">${miniTable(o)}</div>${chip(i === x.answer, p === i)}</div>`).join("")}</div>`;
+    }
+    return `<p class="rv-label">The broken query</p><pre class="q-code"><code>${esc(x.broken)}</code></pre>
+      ${a?.query ? `<p class="rv-label">Your fix</p><pre class="q-code mine"><code>${esc(a.query)}</code></pre>` : ""}
+      ${x.fixed ? `<p class="rv-label">${a?.correct ? "Another way to write it" : "A fix that works"}</p><pre class="q-code good"><code>${esc(x.fixed)}</code></pre>` : ""}`;
+  }
+
+  function renderReview(card) {
+    const { def, attempt, n } = tests.attempt(quiz.id, quiz.review.idx);
+    const qs = attempt.qids.map((i) => def.questions[i]);
+    const ans = attempt.answers || [];
+    const missed = qs.filter((_, i) => !ans[i]?.correct).length;
+    const when = new Date(attempt.at).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+    const score = attempt.score ?? ans.filter((a) => a?.correct).length;
+    card.innerHTML = `
+      <div class="tags"><span class="tag case test">Review</span><span class="tag lvl-${def.level}">${esc(def.title)}</span><span class="tag">Try ${n} · ${esc(when)}</span></div>
+      <h1>${attempt.score === null ? `Try ${n}: left partway (${score} right so far)` : `Try ${n}: ${score} of ${qs.length}${score >= def.pass_mark ? ", passed" : ""}`}</h1>
+      <p class="prompt">Each question shows your answer, the right one, and why. Open any question to read it in full.</p>
+      <div class="rv-filter" role="radiogroup" aria-label="Which questions to show">
+        <button type="button" role="radio" aria-checked="${!onlyMissed}" data-f="all">All ${qs.length}</button>
+        <button type="button" role="radio" aria-checked="${onlyMissed}" data-f="missed" ${missed ? "" : "disabled"}>Missed ${missed}</button>
+      </div>
+      <div class="rv-list">${qs.map((x, i) => {
+        const a = ans[i];
+        const ok = a?.correct;
+        if (onlyMissed && ok) return "";
+        const state = ok ? "right" : a ? "wrong" : "skipped";
+        return `<details class="rv-q ${state}" ${ok ? "" : "open"}>
+          <summary><span class="mark" aria-label="${ok ? "Right" : a ? "Missed" : "Not answered"}">${ok ? "✓" : a ? "✗" : "–"}</span>
+            <span class="what"><b>${i + 1}. ${esc(x.title)}</b><span>${TYPE_LABEL[x.type]} · ${esc(x.concept)}</span></span>
+            <span class="rv-caret" aria-hidden="true"></span></summary>
+          <div class="rv-body">
+            <p class="prompt">${md(x.prompt)}</p>
+            ${reviewBody(x, a)}
+            <p class="rv-verdict ${state}">${esc(verdict(x, a))}</p>
+            <div class="q-feedback ${ok ? "right" : "wrong"}"><strong>Why.</strong> ${md(x.explain)}</div>
+            <button type="button" class="review-link" data-case="${x.review}">Practice this in case ${x.review} →</button>
+          </div>
+        </details>`;
+      }).join("")}</div>
+      <div class="q-actions"><button type="button" class="next-btn" id="rv-test">Back to the ${esc(def.title)}</button>
+        <button type="button" class="ghost" id="q-back">Back to the cases</button></div>`;
+    card.querySelectorAll("[data-f]").forEach((b) => b.addEventListener("click", () => {
+      const want = b.dataset.f === "missed";
+      if (want === onlyMissed) return;
+      onlyMissed = want; render();
+      motion.rise(card.querySelectorAll(".rv-q"), { y: 8, dur: 380, stagger: 50 });
+    }));
+    card.querySelectorAll("details.rv-q").forEach((d) => d.addEventListener("toggle", () => {
+      if (d.open) motion.rise([d.querySelector(".rv-body")], { y: -4, dur: 320 });
+    }));
+    card.querySelectorAll(".review-link[data-case]").forEach((b) => b.addEventListener("click", () => openCase(b.dataset.case)));
+    $("rv-test").addEventListener("click", () => tests.restart(quiz));
+    $("q-back").addEventListener("click", () => onLeave());
+  }
+
   return {
+    review,
     start,
     fixResult,
     get active() { return quiz !== null; },

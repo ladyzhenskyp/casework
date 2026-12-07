@@ -60,7 +60,15 @@ export function createLevels({ levels, getProgress, getCases, getDrills, getTest
     return before.filter((k) => !lockedBy(k));
   }
 
+  /** Save one answer into the current try, as soon as it's given, so a review works even after leaving partway. */
+  function record(test, qi, answer) {
+    const s = testState(test.id);
+    const last = s.attempts[s.attempts.length - 1];
+    if (last) (last.answers ||= [])[qi] = answer;
+  }
+
   return {
+    record,
     setLocks(on) { locksOn = on !== false; },
     get locksOn() { return locksOn; },
     testFor, testState, passed, lockedBy, pickVersion, begin, finish,

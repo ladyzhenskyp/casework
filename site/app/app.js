@@ -320,6 +320,18 @@ function openTest(id) {
   if (booted) motion.switchIn();
 }
 
+/** Look back at a past try: every question with your answer, the right one, and why. */
+function openTestReview(id, idx) {
+  const t = TESTS.find((x) => x.id === id);
+  if (!t || !levels.testState(id).attempts[idx]) return;
+  setMode("quiz");
+  quiz.review(t, idx);
+  history.replaceState(null, "", `#${t.id}`);
+  renderNav();
+  window.scrollTo(0, 0);
+  if (booted) motion.switchIn();
+}
+
 function openQuiz(id) {
   const qz = QUIZZES.find((q) => q.id === id);
   if (!qz) return;
@@ -817,13 +829,21 @@ async function main() {
     openCase: (id) => openCase(id),
     showEditor: quizEditor,
     onChange: () => {},
+    getQuery: () => view.state.doc.toString(),
     test: {
       info: (qz) => {
         const s = levels.testState(qz.id);
         const when = s.passedAt ? new Date(s.passedAt).toLocaleDateString(undefined, { month: "short", day: "numeric" }) : "";
+        const fmt = (d) => new Date(d).toLocaleDateString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
         return { levelName: levelName(qz.level), passed: s.passed, tries: s.attempts.length,
-          passedText: `on ${when}${s.passScore ? ` with ${s.passScore} of ${qz.size}` : ""}` };
+          passedText: `on ${when}${s.passScore ? ` with ${s.passScore} of ${qz.size}` : ""}`,
+          attempts: s.attempts.map((a, i) => ({ n: i + 1, when: fmt(a.at), score: a.score, size: a.qids.length, left: a.score === null,
+            passed: a.score !== null && a.score >= qz.pass_mark, hasAnswers: Boolean(a.answers?.some(Boolean)) })) };
       },
+      record: (qz, qi, a) => levels.record(qz, qi, a),
+      openReview: (id, idx) => openTestReview(id, idx),
+      lastTry: (id) => levels.testState(id).attempts.length - 1,
+      attempt: (id, idx) => ({ def: TESTS.find((t) => t.id === id), attempt: levels.testState(id).attempts[idx], n: idx + 1 }),
       begin: (qz) => levels.begin(qz, qz.qids),
       finish: (qz, score) => {
         const opened = levels.finish(qz, score);
