@@ -84,8 +84,15 @@ export function mergeTests(local = {}, server = {}) {
     if (!s) { out[id] = l; continue; }
     const seen = { ...s.seen };
     for (const [k, v] of Object.entries(l.seen || {})) seen[k] = Math.max(seen[k] || 0, v);
-    const keep = (l.attempts || []).length > (s.attempts || []).length ? l : s;
-    out[id] = { ...keep, seen, passed: Boolean(l.passed || s.passed),
+    // Merge try by try, so a finished score or a saved answer on either copy is never lost.
+    const la = l.attempts || [], sa = s.attempts || [];
+    const attempts = Array.from({ length: Math.max(la.length, sa.length) }, (_, i) => {
+      const a = la[i], b = sa[i];
+      if (!a || !b) return a || b;
+      const answers = Array.from({ length: Math.max(a.answers?.length || 0, b.answers?.length || 0) }, (_, k) => a.answers?.[k] || b.answers?.[k] || null);
+      return { ...b, ...a, score: a.score ?? b.score ?? null, ...(answers.length ? { answers } : {}) };
+    });
+    out[id] = { ...s, ...l, attempts, seen, passed: Boolean(l.passed || s.passed),
       passedAt: s.passedAt || l.passedAt, passScore: Math.max(l.passScore || 0, s.passScore || 0) || undefined };
   }
   return out;
