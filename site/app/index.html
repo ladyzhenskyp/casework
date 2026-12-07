@@ -23,6 +23,11 @@ setTimeout(function () { document.body.classList.remove("booting"); }, 5000);
     <span>casework</span>
   </a>
   <span class="domain">Support operations</span>
+  <div class="qnav">
+    <button type="button" class="qnav-btn" id="quiz-menu-btn" aria-haspopup="menu" aria-expanded="false" aria-controls="quiz-menu">Quizzes
+      <svg viewBox="0 0 10 10" fill="none" aria-hidden="true"><path d="M2.5 3.8 5 6.3l2.5-2.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    <div class="qmenu" id="quiz-menu" role="menu" aria-label="Practice quizzes" hidden></div>
+  </div>
   <div class="progress" aria-live="polite">
     <span id="progress-text">0 of 20 solved</span>
     <span class="bar" aria-hidden="true"><span id="progress-bar"></span></span>

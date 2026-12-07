@@ -119,9 +119,9 @@ def build_drills(con):
 
 def build_quizzes(con):
     """Verify every quiz answer that can be checked by running SQL, then write quizzes.json."""
-    from quizzes import QUIZZES
+    from quizzes import QUIZZES, TESTS
     out = []
-    for quiz in QUIZZES:
+    for quiz in QUIZZES + TESTS:
         qs = []
         for i, q in enumerate(quiz["questions"], 1):
             q = dict(q)
@@ -140,9 +140,9 @@ def build_quizzes(con):
                 sql = q["setup"] + (",\n" + code.strip()[4:] if code.strip().upper().startswith("WITH") else "\n" + code)
                 cols, rows = run(con, sql)
                 right = q["options"][q["answer"]]
-                assert same(rows, right["rows"], False), f"{tag}: answer option doesn't match {rows}"
+                assert same(rows, right["rows"], q.get("ordered", False)), f"{tag}: answer option doesn't match {rows}"
                 for j, opt in enumerate(q["options"]):
-                    assert j == q["answer"] or not same(rows, opt["rows"], False), f"{tag}: option {j} is also right"
+                    assert j == q["answer"] or not same(rows, opt["rows"], q.get("ordered", False)), f"{tag}: option {j} is also right"
                 print(f"{tag} predict: verified")
                 del q["setup"]
             elif q["type"] == "choice" and "proof" in q:
@@ -162,7 +162,10 @@ def build_quizzes(con):
                 print(f"{tag} fix: {len(rows)} expected rows")
                 del q["solution"]
             qs.append(q)
-        out.append({k: quiz[k] for k in ("id", "level", "title", "intro")} | {"questions": qs})
+        extra = {k: quiz[k] for k in ("kind", "size", "pass_mark") if k in quiz}
+        if extra.get("kind") == "test":
+            assert extra["size"] <= len(qs) and extra["pass_mark"] <= extra["size"], quiz["id"]
+        out.append({k: quiz[k] for k in ("id", "level", "title", "intro")} | extra | {"questions": qs})
     (HERE / "quizzes.json").write_text(json.dumps(out, indent=1))
     print(f"wrote quizzes.json ({(HERE / 'quizzes.json').stat().st_size:,} bytes)")
 

@@ -1,6 +1,7 @@
 // Beta accounts in the workspace: sign in / create an account (invite code),
 // progress saved to the server and merged with this browser's, and a feedback
 // button for testers. The session lives in an HttpOnly cookie the page can't read.
+import { mergeTests } from "./levels.js";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -39,6 +40,7 @@ export function mergeProgress(local, server) {
     const s = out.quizzes[id];
     out.quizzes[id] = !s ? l : { ...s, best: Math.max(l.best ?? 0, s.best ?? 0), attempts: Math.max(l.attempts || 0, s.attempts || 0) };
   }
+  out.tests = mergeTests(local.tests, server.tests);
   out.settings = { ...(local.settings || {}), ...(server.settings || {}) };
   out.last = local.last || server.last || null;
   return out;

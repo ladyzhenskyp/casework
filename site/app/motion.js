@@ -73,3 +73,38 @@ export function glide(container, target, key, cls) {
 export function tabIn(panel, direction) {
   rise([panel], { x: 10 * direction, y: 0, dur: 220 });
 }
+
+/** The Quizzes menu: drops in from its button, items following just behind. */
+export function menuIn(menu) {
+  if (still()) return;
+  menu.animate([{ opacity: 0, transform: "translateY(-8px) scale(.97)" }, { opacity: 1, transform: "none" }],
+    { duration: 280, easing: EASE });
+  rise(menu.querySelectorAll(".qm-group"), { y: 6, dur: 340, stagger: 45, delay: 40 });
+}
+export function menuOut(menu) {
+  if (still()) return Promise.resolve();
+  return menu.animate([{ opacity: 1, transform: "none" }, { opacity: 0, transform: "translateY(-6px) scale(.98)" }],
+    { duration: 170, easing: "cubic-bezier(.4,0,1,1)" }).finished.catch(() => {});
+}
+
+/** A level that just opened: its lock lifts and its rows warm up one by one. */
+export function unlock(group, delay = 0) {
+  if (!group || still()) return;
+  const head = group.querySelector(".lvl-head");
+  if (head) {
+    head.animate([{ backgroundColor: "rgba(229,154,166,.45)" }, { backgroundColor: "rgba(229,154,166,0)" }],
+      { duration: 1400, delay, easing: "ease-out" });
+  }
+  rise(group.querySelectorAll(".case-btn"), { x: -8, y: 0, dur: 560, stagger: 55, delay: delay + 120, max: 12 });
+}
+
+/** A small celebratory pop, with an optional ring that spreads and fades. */
+export function pop(el, { ring = false } = {}) {
+  if (!el || still()) return;
+  el.animate([{ transform: "scale(.6)", opacity: 0 }, { transform: "scale(1.12)", opacity: 1, offset: 0.6 }, { transform: "scale(1)" }],
+    { duration: 620, easing: EASE });
+  if (ring) {
+    el.animate([{ boxShadow: "0 0 0 0 rgba(51,107,72,.45)" }, { boxShadow: "0 0 0 18px rgba(51,107,72,0)" }],
+      { duration: 1100, delay: 300, easing: "ease-out" });
+  }
+}

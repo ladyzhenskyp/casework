@@ -19,6 +19,8 @@ far each has gotten, and a form to reset someone's password.
 
 **Opening it up later:** when you want hiring managers to try Casework without an
 invite code, add the variable `CASEWORK_REQUIRE_LOGIN` with the value `0` in
+
+**Level tests.** Each level ends with a test; passing it opens the next level. Set `CASEWORK_LEVEL_LOCKS` to `0` in Railway Variables to keep every level open (the tests stay as optional checkpoints), for example before a public launch or for hiring managers.
 Railway. Visitors can then use the workspace as guests; hints and the tutor still
 need an account. Delete the variable to turn sign-in back on.
 

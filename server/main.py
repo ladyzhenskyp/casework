@@ -59,9 +59,15 @@ def signin_page(request: Request):
     return FileResponse(ROOT / "site" / "signin.html", media_type="text/html", headers={"cache-control": "no-store"})
 
 
+def level_locks() -> bool:
+    """Level tests open the next level. Set CASEWORK_LEVEL_LOCKS=0 to keep every level open
+    (the tests stay as optional checkpoints), for example for a public demo."""
+    return os.environ.get("CASEWORK_LEVEL_LOCKS", "1").strip().lower() not in ("0", "false", "no", "off")
+
+
 @app.get("/api/config")
 def config():
-    return {"loginRequired": login_required()}
+    return {"loginRequired": login_required(), "levelLocks": level_locks()}
 
 
 @app.get("/api/health")

@@ -10,6 +10,7 @@ import { createTutor } from "./tutor.js";
 import { createQuiz } from "./quiz.js";
 import * as motion from "./motion.js";
 import { createAccount } from "./account.js";
+import { createLevels } from "./levels.js";
 
 const TABLES = ["customers", "helpdesk_orgs", "tickets", "ticket_events", "agents", "sla_policies", "csat_responses", "integration_sync_log"];
 const SYSTEMS = [
@@ -31,15 +32,21 @@ let schema = {};
 let tableCounts = {};
 let loadingDoc = false;
 let tutor = null;
-let QUIZZES = [];
+let QUIZZES = []; // practice quizzes
+let TESTS = [];   // one test per level; passing it opens the next level
 let DRILL_SETS = [];
 const DRILLS = {}; // drill id -> drill (drills work like small cases)
-let mode = "case"; // case | quiz | picker
+let mode = "case"; // case | quiz | picker | locked
 let booted = false; // after the first load, switching items animates
 let pickerLevel = null;
 const findItem = (id) => CASES.find((c) => c.id === id) || DRILLS[id];
 const isDrill = (item) => item?.kind === "drill";
-let quiz = null; // quiz controller; quiz.active while a quiz is open
+let quiz = null; // quiz controller; quiz.active while a quiz or test is open
+let levels = null; // level tests and locks (levels.js)
+let pendingUnlock = []; // levels a test just opened, animated on the next case-list draw
+const levelName = (lv) => LEVELS.find(([k]) => k === lv)?.[1] || lv;
+const TEST_SVG = '<svg viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M3 2.5h6v7.5H3zM4.6 5h2.8M4.6 7h2" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round"/></svg>';
+const LOCK_SVG = '<svg viewBox="0 0 12 12" fill="none" aria-hidden="true"><rect x="2.5" y="5.5" width="7" height="5" rx="1.2" stroke="currentColor" stroke-width="1.3"/><path d="M4 5.5V4a2 2 0 0 1 4 0v1.5" stroke="currentColor" stroke-width="1.3"/></svg>';
 const lastRun = {}; // case id -> short description of the latest run, for the tutor
 
 /* ---------------- progress (this browser, plus the account when signed in) ---------------- */
@@ -70,43 +77,116 @@ function statusIcon(id) {
 function renderNav() {
   const nav = $("cases-nav");
   const inQuiz = quiz?.active;
-  const drillRow = (lv) => {
+  const drillRow = (lv, lock) => {
     const sets = DRILL_SETS.filter((d) => d.level === lv);
     if (!sets.length) return "";
     const all = sets.flatMap((d) => d.drills);
     const done = all.filter((d) => caseState(d.id).status === "solved").length;
     const here = (mode === "picker" && pickerLevel === lv) || (mode === "case" && isDrill(current) && current.level === lv);
-    return `<button class="case-btn quiz-btn drill-btn" type="button" data-drills="${lv}" ${here ? 'aria-current="true"' : ""}>
+    return `<button class="case-btn quiz-btn drill-btn${lock ? " locked" : ""}" type="button" data-drills="${lv}" ${here ? 'aria-current="true"' : ""} ${lock ? 'aria-disabled="true"' : ""}>
        <span class="n" aria-hidden="true"><svg viewBox="0 0 12 12" fill="none"><path d="M2 9.5 4.5 7l2 2L10 4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
-       <span class="t">${LEVELS.find(([k]) => k === lv)[1]} drills</span><span class="qscore">${done}/${all.length}</span></button>`;
+       <span class="t">${levelName(lv)} drills</span><span class="qscore">${done}/${all.length}</span></button>`;
   };
-  nav.innerHTML = LEVELS.map(([lv, name]) =>
-    `<h2>${name}</h2>` + CASES.filter((c) => c.level === lv).map((c) =>
-      `<button class="case-btn" type="button" data-id="${c.id}" ${mode === "case" && current && c.id === current.id ? 'aria-current="true"' : ""}>
-         <span class="n">${c.id}</span><span class="t">${esc(c.title)}</span>${statusIcon(c.id)}</button>`).join("") +
-    drillRow(lv) +
-    QUIZZES.filter((q) => q.level === lv).map((q) => {
-      const best = progress.quizzes?.[q.id]?.best;
-      return `<button class="case-btn quiz-btn" type="button" data-quiz="${q.id}" ${inQuiz && quiz.id === q.id ? 'aria-current="true"' : ""}>
-         <span class="n" aria-hidden="true"><svg viewBox="0 0 12 12" fill="none"><path d="M2 3h8M2 6h8M2 9h5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg></span>
-         <span class="t">${esc(q.title)}</span><span class="qscore">${best == null ? "" : `${best}/${q.questions.length}`}</span></button>`;
-    }).join("")
-  ).join("");
+  const testRow = (lv, lock) => {
+    const t = levels.testFor(lv);
+    if (!t) return "";
+    const s = levels.testState(t.id);
+    const i = LEVELS.findIndex(([k]) => k === lv);
+    const gate = LEVELS.slice(i + 1).some(([k]) => levels.lockedBy(k) === t);
+    const tries = s.attempts.length;
+    const [cls, label] = s.passed ? ["passed", "Passed"] : gate ? ["required", "Required"] : ["", tries ? `${tries} ${tries === 1 ? "try" : "tries"}` : "Not taken"];
+    const here = inQuiz && quiz.id === t.id;
+    return `<button class="case-btn test-btn ${cls}${lock ? " locked" : ""}" type="button" data-test="${t.id}" ${here ? 'aria-current="true"' : ""} ${lock ? 'aria-disabled="true"' : ""}>
+       <span class="n" aria-hidden="true">${s.passed ? CHECK : gate ? "!" : TEST_SVG}</span>
+       <span class="t" title="${esc(t.title)}">Level test</span><span class="tstate">${label}</span></button>`;
+  };
+  nav.innerHTML = LEVELS.map(([lv, name]) => {
+    const lock = levels.lockedBy(lv);
+    const head = `<h2 class="lvl-head">${name}${levels.passed(lv) ? '<span class="lvl-badge">Passed</span>' : ""}${lock ? `<span class="lvl-lock" title="Pass the ${esc(lock.title)} to open ${name}">${LOCK_SVG}</span>` : ""}</h2>`;
+    return `<div class="lvl${lock ? " is-locked" : ""}" data-level="${lv}">` + head +
+      CASES.filter((c) => c.level === lv).map((c) =>
+        `<button class="case-btn${lock ? " locked" : ""}" type="button" data-id="${c.id}" ${mode === "case" && current && c.id === current.id ? 'aria-current="true"' : ""} ${lock ? 'aria-disabled="true"' : ""}>
+           <span class="n">${c.id}</span><span class="t">${esc(c.title)}</span>${lock ? "<span></span>" : statusIcon(c.id)}</button>`).join("") +
+      drillRow(lv, lock) + testRow(lv, lock) + "</div>";
+  }).join("");
   nav.querySelectorAll(".case-btn[data-id]").forEach((b) => b.addEventListener("click", () => openCase(b.dataset.id)));
-  nav.querySelectorAll(".case-btn[data-quiz]").forEach((b) => b.addEventListener("click", () => openQuiz(b.dataset.quiz)));
   nav.querySelectorAll(".case-btn[data-drills]").forEach((b) => b.addEventListener("click", () => openDrills(b.dataset.drills)));
+  nav.querySelectorAll(".case-btn[data-test]").forEach((b) => b.addEventListener("click", () => openTest(b.dataset.test)));
   const sel = $("case-select");
-  sel.innerHTML = CASES.map((c) => `<option value="${c.id}">${c.id}. ${esc(c.title)}${caseState(c.id).status === "solved" ? " (solved)" : ""}</option>`).join("") +
-    [...new Set(DRILL_SETS.map((d) => d.level))].map((lv) => `<option value="drills-${lv}">${LEVELS.find(([k]) => k === lv)[1]} drills</option>`).join("") +
-    (isDrill(current) ? `<option value="${current.id}">Drill: ${esc(current.title)}</option>` : "") +
-    QUIZZES.map((q) => `<option value="quiz-${q.id}">${esc(q.title)}</option>`).join("");
-  if (inQuiz) sel.value = `quiz-${quiz.id}`;
+  const lockedOpt = (lv) => (levels.lockedBy(lv) ? " disabled" : "");
+  sel.innerHTML = LEVELS.map(([lv, name]) => {
+    const lockTxt = levels.lockedBy(lv) ? " (locked)" : "";
+    const opts = CASES.filter((c) => c.level === lv).map((c) => `<option value="${c.id}"${lockedOpt(lv)}>${c.id}. ${esc(c.title)}${lockTxt || (caseState(c.id).status === "solved" ? " (solved)" : "")}</option>`)
+      .concat(DRILL_SETS.some((d) => d.level === lv) ? [`<option value="drills-${lv}"${lockedOpt(lv)}>${name} drills${lockTxt}</option>`] : [])
+      .concat(QUIZZES.filter((q) => q.level === lv).map((q) => `<option value="quiz-${q.id}"${lockedOpt(lv)}>${esc(q.title)}${lockTxt}</option>`))
+      .concat(levels.testFor(lv) ? [`<option value="${levels.testFor(lv).id}"${lockedOpt(lv)}>${esc(levels.testFor(lv).title)}${levels.passed(lv) ? " (passed)" : lockTxt}</option>`] : []);
+    return `<optgroup label="${name}">${opts.join("")}</optgroup>`;
+  }).join("") + (isDrill(current) ? `<option value="${current.id}">Drill: ${esc(current.title)}</option>` : "");
+  if (inQuiz) sel.value = quiz.id.startsWith("test-") ? quiz.id : `quiz-${quiz.id}`;
   else if (mode === "picker") sel.value = `drills-${pickerLevel}`;
   else if (current) sel.value = current.id;
   const solved = CASES.filter((c) => caseState(c.id).status === "solved").length;
   $("progress-text").textContent = `${solved} of ${CASES.length} solved`;
   $("progress-bar").style.width = `${(100 * solved) / CASES.length}%`;
   motion.glide(nav, nav.querySelector('.case-btn[aria-current="true"]'), "nav", "nav-ind");
+  if (!$("quiz-menu").hidden) renderQuizMenu();
+  if (pendingUnlock.length) {
+    const opened = pendingUnlock; pendingUnlock = [];
+    requestAnimationFrame(() => opened.forEach((lv, i) => motion.unlock(nav.querySelector(`.lvl[data-level="${lv}"]`), i * 160)));
+    const t = nav.querySelector(".test-btn.passed[aria-current]") || nav.querySelector(".test-btn.passed");
+    if (t) motion.pop(t.querySelector(".tstate"));
+  }
+}
+
+/* ---------------- quizzes menu (top bar) ---------------- */
+function renderQuizMenu() {
+  const menu = $("quiz-menu");
+  const groups = LEVELS.map(([lv, name]) => {
+    const qs = QUIZZES.filter((q) => q.level === lv);
+    const lock = levels.lockedBy(lv);
+    if (!qs.length) {
+      return lock ? `<div class="qm-group"><h4>${name}</h4><p class="qm-note">${LOCK_SVG}Opens after the ${esc(lock.title)}</p></div>`
+        : `<div class="qm-group"><h4>${name}</h4><p class="qm-note">Quizzes for this level are on the way.</p></div>`;
+    }
+    return `<div class="qm-group"><h4>${name}${lock ? `<span class="qm-locked">${LOCK_SVG}Opens after the ${esc(lock.title)}</span>` : ""}</h4>` + qs.map((q, i) => {
+      const best = progress.quizzes?.[q.id]?.best;
+      const here = quiz?.active && quiz.id === q.id;
+      return `<button type="button" role="menuitem" class="qm-item" data-quiz="${q.id}" ${lock ? "disabled" : ""} ${here ? 'aria-current="true"' : ""}>
+        <span class="ic">${i + 1}</span><span class="t">${esc(q.title)}<small>${esc(q.questions.slice(0, 3).map((x) => x.concept).join(" · "))}</small></span>
+        <span class="s${best == null ? " none" : ""}">${best == null ? "–" : `${best}/${q.questions.length}`}</span></button>`;
+    }).join("") + "</div>";
+  });
+  menu.innerHTML = groups.join("") + '<p class="qm-foot">Practice quizzes: retake any time. They don\'t unlock anything; each level\'s test does.</p>';
+  menu.querySelectorAll(".qm-item[data-quiz]").forEach((b) => b.addEventListener("click", () => { setQuizMenu(false); openQuiz(b.dataset.quiz); }));
+}
+function setQuizMenu(open, { focus = false } = {}) {
+  const btn = $("quiz-menu-btn"), menu = $("quiz-menu");
+  if (open === !menu.hidden) return;
+  btn.setAttribute("aria-expanded", String(open));
+  if (open) {
+    renderQuizMenu();
+    menu.hidden = false;
+    motion.menuIn(menu);
+    if (focus) menu.querySelector(".qm-item:not([disabled])")?.focus({ preventScroll: true });
+  } else {
+    motion.menuOut(menu).then(() => { if (btn.getAttribute("aria-expanded") === "false") menu.hidden = true; });
+  }
+}
+function setupQuizMenu() {
+  const btn = $("quiz-menu-btn"), menu = $("quiz-menu");
+  btn.addEventListener("click", (e) => setQuizMenu(menu.hidden, { focus: e.detail === 0 }));
+  document.addEventListener("pointerdown", (e) => { if (!menu.hidden && !e.target.closest(".qnav")) setQuizMenu(false); });
+  document.addEventListener("keydown", (e) => {
+    if (menu.hidden) return;
+    if (e.key === "Escape") { setQuizMenu(false); btn.focus(); return; }
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      const items = [...menu.querySelectorAll(".qm-item:not([disabled])")];
+      if (!items.length) return;
+      e.preventDefault();
+      const i = items.indexOf(document.activeElement);
+      items[(i + (e.key === "ArrowDown" ? 1 : -1) + items.length) % items.length].focus();
+    }
+  });
 }
 
 /* ---------------- brief ---------------- */
@@ -148,17 +228,19 @@ function setMode(m) {
   $("quiz-card").hidden = !card;
   $("brief").hidden = card;
   const offText = m === "quiz"
-    ? "Hints and the tutor are off during quizzes, so the score shows what you know. Afterward, each question links to the case that teaches it, where they're back on."
+    ? "Hints and the tutor are off during quizzes and tests, so the score shows what you know. Afterward, each question links to the case that teaches it, where they're back on."
+    : m === "locked" ? "Hints and the tutor open along with the level."
     : "Pick a drill to start. Hints and the tutor can help inside every drill.";
   document.querySelectorAll(".off-note").forEach((n) => { n.hidden = !card; n.textContent = offText; });
   document.querySelectorAll(".help-body").forEach((b) => { b.hidden = card; });
-  $("editor-panel").hidden = m === "picker";
-  $("results").hidden = m === "picker";
+  $("editor-panel").hidden = m === "picker" || m === "locked";
+  $("results").hidden = m === "picker" || m === "locked";
 }
 
 function openDrills(level) {
   const sets = DRILL_SETS.filter((d) => d.level === level);
   if (!sets.length) return;
+  if (levels.lockedBy(level)) { showLocked(level); return; }
   setMode("picker");
   pickerLevel = level;
   history.replaceState(null, "", `#drills-${level}`);
@@ -202,9 +284,46 @@ function nextStep() {
   return i < CASES.length - 1 ? { label: "Next case", go: () => openCase(CASES[i + 1].id) } : null;
 }
 
+/** A locked level: what's inside, and the test that opens it. */
+function showLocked(level) {
+  const lock = levels.lockedBy(level);
+  if (!lock) return;
+  setMode("locked");
+  const names = LEVELS.filter(([k]) => levels.lockedBy(k) === lock).map(([, n]) => n);
+  const opens = names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}` : names[0];
+  const inside = CASES.filter((c) => c.level === level);
+  const card = $("quiz-card");
+  card.innerHTML = `
+    <div class="tags"><span class="tag case">${LOCK_SVG.replace("<svg", '<svg class="tag-ic"')}Locked</span><span class="tag lvl-${level}">${levelName(level)}</span></div>
+    <h1>${levelName(level)} opens after the ${esc(lock.title)}</h1>
+    <p class="prompt">Pass the ${esc(lock.title)} (${lock.pass_mark} of ${lock.size} right) to open ${opens}. The ${esc(levelName(lock.level))} cases, drills and quizzes stay open while you practice.</p>
+    <ul class="lock-list">${inside.map((c) => `<li><span class="n">${c.id}</span>${esc(c.title)}</li>`).join("")}</ul>
+    <div class="q-actions"><button type="button" class="next-btn" id="lk-test">Take the ${esc(lock.title)}</button>
+      <button type="button" class="ghost" id="lk-quiz">Practice quizzes first</button></div>`;
+  $("lk-test").addEventListener("click", () => openTest(lock.id));
+  $("lk-quiz").addEventListener("click", () => setQuizMenu(true, { focus: true }));
+  renderNav();
+  window.scrollTo(0, 0);
+  if (booted) motion.switchIn();
+}
+
+/** Start a test: a fresh version drawn from its pool. */
+function openTest(id) {
+  const t = TESTS.find((x) => x.id === id);
+  if (!t) return;
+  if (levels.lockedBy(t.level)) { showLocked(t.level); return; }
+  const qids = levels.pickVersion(t);
+  setMode("quiz");
+  quiz.start({ ...t, qids, questions: qids.map((i) => t.questions[i]) });
+  history.replaceState(null, "", `#${t.id}`);
+  renderNav();
+  if (booted) motion.switchIn();
+}
+
 function openQuiz(id) {
   const qz = QUIZZES.find((q) => q.id === id);
   if (!qz) return;
+  if (levels.lockedBy(qz.level)) { showLocked(qz.level); return; }
   setMode("quiz");
   quiz.start(qz);
   history.replaceState(null, "", `#quiz-${qz.id}`);
@@ -233,8 +352,10 @@ function target() {
 }
 
 function openCase(id) {
+  const item = findItem(id) || CASES[0];
+  if (levels.lockedBy(item.level)) { showLocked(item.level); return; }
   setMode("case");
-  current = findItem(id) || CASES[0];
+  current = item;
   progress.last = current.id; saveProgress();
   history.replaceState(null, "", isDrill(current) ? `#drill-${current.id}` : `#case-${current.id}`);
   const lvl = LEVELS.find(([k]) => k === current.level)[1];
@@ -427,7 +548,7 @@ function updateRunLabel() {
 
 let running = false;
 async function runQuery() {
-  if (!conn || running || !current || !target()) return;
+  if (!conn || running || !(current || quiz?.active) || !target()) return;
   const selection = selectedText().trim();
   const statements = splitStatements(selection || view.state.doc.toString());
   if (!statements.length) return;
@@ -651,21 +772,29 @@ async function main() {
   }
   $("case-select").addEventListener("change", (e) => {
     const v = e.target.value;
-    if (v.startsWith("quiz-")) openQuiz(v.slice(5));
+    if (v.startsWith("test-")) openTest(v);
+    else if (v.startsWith("quiz-")) openQuiz(v.slice(5));
     else if (v.startsWith("drills-")) openDrills(v.slice(7));
     else openCase(v);
   });
 
   buildEditor();
   setupCheckin();
+  setupQuizMenu();
   const dbReady = initDb(); // the biggest wait (the database engine); start it first
   dbReady.catch(() => {});
-  [CASES, QUIZZES, DRILL_SETS] = await Promise.all([
+  let allQuizzes, config;
+  [CASES, allQuizzes, DRILL_SETS, config] = await Promise.all([
     fetch("/cases.json").then((r) => r.json()),
     fetch("/quizzes.json").then((r) => (r.ok ? r.json() : [])).catch(() => []),
     fetch("/drills.json").then((r) => (r.ok ? r.json() : [])).catch(() => []),
+    fetch("/api/config").then((r) => (r.ok ? r.json() : {})).catch(() => ({})),
   ]);
+  QUIZZES = allQuizzes.filter((q) => q.kind !== "test");
+  TESTS = allQuizzes.filter((q) => q.kind === "test");
   for (const set of DRILL_SETS) for (const d of set.drills) DRILLS[d.id] = d;
+  levels = createLevels({ levels: LEVELS, getProgress: () => progress, getCases: () => CASES, getDrills: () => Object.values(DRILLS), getTests: () => TESTS });
+  levels.setLocks(config.levelLocks);
   account = createAccount({
     getProgress: () => progress,
     setProgress: (p) => {
@@ -675,7 +804,8 @@ async function main() {
       try { localStorage.setItem(STORE_KEY, JSON.stringify(progress)); } catch { /* keep in memory */ }
     },
     clearLocal: () => { try { localStorage.removeItem(STORE_KEY); } catch { /* nothing saved */ } },
-    getPlace: () => mode === "quiz" ? (QUIZZES.find((q) => q.id === quiz.id)?.title || "A quiz")
+    getPlace: () => mode === "quiz" ? ([...QUIZZES, ...TESTS].find((q) => q.id === quiz.id)?.title || "A quiz")
+      : mode === "locked" ? "A locked level"
       : mode === "picker" ? `${LEVELS.find(([k]) => k === pickerLevel)?.[1] || ""} drills`
       : current ? `${isDrill(current) ? "Drill" : `Case ${current.id}`}: ${current.title}` : "The workspace",
   });
@@ -687,6 +817,26 @@ async function main() {
     openCase: (id) => openCase(id),
     showEditor: quizEditor,
     onChange: () => {},
+    test: {
+      info: (qz) => {
+        const s = levels.testState(qz.id);
+        const when = s.passedAt ? new Date(s.passedAt).toLocaleDateString(undefined, { month: "short", day: "numeric" }) : "";
+        return { levelName: levelName(qz.level), passed: s.passed, tries: s.attempts.length,
+          passedText: `on ${when}${s.passScore ? ` with ${s.passScore} of ${qz.size}` : ""}` };
+      },
+      begin: (qz) => levels.begin(qz, qz.qids),
+      finish: (qz, score) => {
+        const opened = levels.finish(qz, score);
+        pendingUnlock = opened;
+        const i = LEVELS.findIndex(([k]) => k === qz.level);
+        const nxt = LEVELS[i + 1];
+        const first = nxt && CASES.find((c) => c.level === nxt[0]);
+        return { opened: opened.map(levelName),
+          next: score >= qz.pass_mark && first && !levels.lockedBy(nxt[0]) ? { name: nxt[1], go: () => openCase(first.id) } : null };
+      },
+      restart: (qz) => openTest(qz.id),
+      celebrate: (el) => motion.pop(el, { ring: true }),
+    },
   });
   tutor = createTutor({
     getCase: () => current,
@@ -703,8 +853,10 @@ async function main() {
   const quizHash = (location.hash.match(/quiz-([a-z0-9]+)/) || [])[1];
   const drillHash = (location.hash.match(/#drill-([a-z]+\d+)/) || [])[1];
   const drillsHash = (location.hash.match(/#drills-([a-z]+)/) || [])[1];
+  const testHash = (location.hash.match(/#(test-[a-z]+)/) || [])[1];
   openCase(drillHash || fromHash || (findItem(progress.last) ? progress.last : CASES[0].id));
-  if (quizHash) openQuiz(quizHash);
+  if (testHash) openTest(testHash);
+  else if (quizHash) openQuiz(quizHash);
   else if (drillsHash) openDrills(drillsHash);
   selectTab("hints");
   document.body.classList.remove("booting"); // reveal, then play the entrance in the same frame
@@ -729,7 +881,9 @@ addEventListener("hashchange", () => {
   const qid = (location.hash.match(/quiz-([a-z0-9]+)/) || [])[1];
   const did = (location.hash.match(/#drill-([a-z]+\d+)/) || [])[1];
   const dlv = (location.hash.match(/#drills-([a-z]+)/) || [])[1];
-  if (did) { if (current?.id !== did || mode !== "case") openCase(did); }
+  const tid = (location.hash.match(/#(test-[a-z]+)/) || [])[1];
+  if (tid) { if (!(quiz?.active && quiz.id === tid)) openTest(tid); }
+  else if (did) { if (current?.id !== did || mode !== "case") openCase(did); }
   else if (dlv) { if (mode !== "picker" || pickerLevel !== dlv) openDrills(dlv); }
   else if (qid && !(quiz?.active && quiz.id === qid)) openQuiz(qid);
   else if (id && (mode !== "case" || !current || id !== current.id)) openCase(id);

@@ -19,17 +19,19 @@ function miniTable({ columns, rows }) {
     `<tbody>${rows.map((r) => `<tr>${r.map(cell).join("")}</tr>`).join("")}</tbody></table>`;
 }
 
-export function createQuiz({ getProgress, save, onLeave, openCase, showEditor, onChange }) {
+export function createQuiz({ getProgress, save, onLeave, openCase, showEditor, onChange, test: tests }) {
   let quiz = null;
   let qi = -1;          // -1 intro, questions.length = results
   let answers = [];     // per question: { picked, correct, revealed }
   let picked = null;
+  let outcome = null;   // after a test: { score, passed, opened: [levels] }
 
+  const isTest = () => quiz?.kind === "test";
   const state = () => ((getProgress().quizzes ||= {})[quiz.id] ||= { best: null, attempts: 0 });
   const q = () => quiz.questions[qi];
 
   function start(qz) {
-    quiz = qz; qi = -1; answers = []; picked = null;
+    quiz = qz; qi = -1; answers = []; picked = null; outcome = null;
     render();
   }
 
@@ -43,9 +45,11 @@ export function createQuiz({ getProgress, save, onLeave, openCase, showEditor, o
 
   function render() {
     const card = $("quiz-card");
-    const s = state();
     if (qi === -1 || qi >= quiz.questions.length) showEditor(false);
-    if (qi === -1) {
+    if (qi === -1 && isTest()) {
+      renderTestIntro(card);
+    } else if (qi === -1) {
+      const s = state();
       card.innerHTML = `
         <div class="tags"><span class="tag case">Quiz</span><span class="tag lvl-${quiz.level}">${esc(quiz.title.replace(" quiz", ""))}</span><span class="tag">${quiz.questions.length} questions</span></div>
         <h1>${esc(quiz.title)}</h1>
@@ -55,7 +59,7 @@ export function createQuiz({ getProgress, save, onLeave, openCase, showEditor, o
         <div class="q-actions"><button type="button" class="next-btn" id="q-start">Start quiz</button></div>`;
       $("q-start").addEventListener("click", () => { qi = 0; render(); });
     } else if (qi >= quiz.questions.length) {
-      renderResults(card);
+      if (isTest()) renderTestResults(card); else renderResults(card);
     } else {
       renderQuestion(card);
     }
@@ -135,8 +139,13 @@ export function createQuiz({ getProgress, save, onLeave, openCase, showEditor, o
   }
 
   function finish() {
-    const s = state();
     const score = answers.filter((a) => a?.correct).length;
+    if (isTest()) {
+      outcome = { score, passed: score >= quiz.pass_mark, ...tests.finish(quiz, score) };
+      save();
+      return;
+    }
+    const s = state();
     s.attempts += 1;
     s.last = score;
     s.best = Math.max(s.best ?? 0, score);
@@ -167,6 +176,56 @@ export function createQuiz({ getProgress, save, onLeave, openCase, showEditor, o
     card.querySelectorAll(".review-link").forEach((b) => b.addEventListener("click", () => openCase(b.dataset.case)));
     $("q-retake").addEventListener("click", () => start(quiz));
     $("q-back").addEventListener("click", () => onLeave());
+  }
+
+  function renderTestIntro(card) {
+    const info = tests.info(quiz);
+    const n = quiz.questions.length;
+    card.innerHTML = `
+      <div class="tags"><span class="tag case test">Test</span><span class="tag lvl-${quiz.level}">${esc(info.levelName)}</span><span class="tag">${n} questions</span><span class="tag">Pass: ${quiz.pass_mark} of ${n}</span></div>
+      <h1>${esc(quiz.title)}</h1>
+      <p class="prompt">${esc(quiz.intro)}</p>
+      ${info.passed ? `<p class="t-banner ok"><b>Passed</b> ${esc(info.passedText)}. Taking it again is extra practice; it can't undo your pass.</p>` : ""}
+      <ul class="t-rules">
+        <li><span>1</span>Hints and the tutor are off. You'll see whether each answer is right as you go.</li>
+        <li><span>2</span>Once you start, this set of questions counts as a try, even if you leave partway.</li>
+        <li><span>3</span>${info.tries ? `This is try ${info.tries + 1}. You'll get questions you haven't seen yet where possible.` : "At the end you'll see what you missed, with links to the cases that teach it."}</li>
+      </ul>
+      <div class="q-actions"><button type="button" class="next-btn" id="q-start">${info.tries ? "Start a new version" : "Start test"}</button>
+        <button type="button" class="ghost" id="q-back">Not yet</button></div>`;
+    $("q-start").addEventListener("click", () => { tests.begin(quiz); save(); qi = 0; render(); });
+    $("q-back").addEventListener("click", () => onLeave());
+  }
+
+  function renderTestResults(card) {
+    const { score, passed, opened = [], next } = outcome || { score: 0 };
+    const n = quiz.questions.length;
+    const missed = quiz.questions.filter((_, i) => !answers[i]?.correct);
+    card.innerHTML = `
+      <div class="q-head"><div class="tags"><span class="tag case test">${esc(quiz.title)}</span><span class="tag">Results</span></div>${dots()}</div>
+      <div class="t-result ${passed ? "pass" : "fail"}">
+        <span class="t-seal" aria-hidden="true">${passed ? "✓" : score}</span>
+        <div><h1>${passed ? `Passed: ${score} of ${n}` : `${score} of ${n}. Not passed yet`}</h1>
+        <p class="prompt">${passed
+          ? opened.length ? `${esc(opened.join(" and "))} ${opened.length > 1 ? "are" : "is"} now open.` : "Nicely done."
+          : `You need ${quiz.pass_mark} of ${n}. Review the ${missed.length === 1 ? "one" : missed.length} you missed, then try a new version: it will use different questions.`}</p></div>
+      </div>
+      <ul class="q-review">${quiz.questions.map((x, i) => {
+        const ok = answers[i]?.correct;
+        return `<li class="${ok ? "right" : "wrong"}"><span class="mark" aria-label="${ok ? "Right" : "Missed"}">${ok ? "✓" : "✗"}</span>
+          <span class="what"><b>${esc(x.concept)}</b><span>${TYPE_LABEL[x.type]}: ${esc(x.title)}</span></span>
+          <button type="button" class="review-link" data-case="${x.review}">Review case ${x.review}</button></li>`;
+      }).join("")}</ul>
+      <div class="q-actions">
+        ${passed && next ? `<button type="button" class="next-btn" id="t-next">Go to ${esc(next.name)}</button>` : ""}
+        ${passed ? "" : '<button type="button" class="next-btn" id="t-again">Try a new version</button>'}
+        <button type="button" class="ghost" id="q-back">Back to the cases</button>
+      </div>`;
+    card.querySelectorAll(".review-link").forEach((b) => b.addEventListener("click", () => openCase(b.dataset.case)));
+    $("t-next")?.addEventListener("click", () => next.go());
+    $("t-again")?.addEventListener("click", () => tests.restart(quiz));
+    $("q-back").addEventListener("click", () => onLeave());
+    if (passed) tests.celebrate?.(card.querySelector(".t-seal"));
   }
 
   return {
