@@ -23,6 +23,7 @@ from fastapi.staticfiles import StaticFiles
 from server import tutor  # loads .env first
 from server import accounts
 from server import dispute
+from server import variants
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -206,6 +207,29 @@ def tutor_status(request: Request):
             "signedIn": bool(user)}
 
 
+@app.post("/api/variants")
+def variants_set(payload: dict, request: Request):
+    """New questions like these: the tutor writes a set on a quiz's ideas; every answer is checked by running it."""
+    if not same_site(request):
+        return refuse("Request blocked.", 403)
+    user = current_user(request)
+    if not user:
+        return refuse("Sign in to get new questions from the tutor.", 401)
+    who = f"user:{user['id']}"
+    if not tutor.os.environ.get("ANTHROPIC_API_KEY"):
+        return refuse("New question sets need the tutor, which isn't connected to Claude on this server.", 503)
+    blocked = tutor.LIMITS.take(who)
+    if blocked:
+        return JSONResponse({"error": "The tutor has used up today's replies. They reset at midnight UTC."}, status_code=429)
+    try:
+        data = variants.generate(payload.get("quiz_id"))
+    except tutor.TutorError as e:
+        tutor.LIMITS.refund(who)
+        return JSONResponse({"error": str(e)}, status_code=e.status)
+    accounts.save_generated(data["id"], user["id"], data["base"], data)
+    return {"set": data, "remaining": tutor.LIMITS.remaining(who)}
+
+
 @app.post("/api/dispute")
 def dispute_reply(payload: dict, request: Request):
     """Push back on a quiz or test answer. Counts as a tutor reply; never changes a score."""
@@ -216,7 +240,7 @@ def dispute_reply(payload: dict, request: Request):
         return refuse("Sign in to talk it through with the tutor.", 401)
     who = f"user:{user['id']}"
     try:
-        req = dispute.validate(payload)
+        req = dispute.validate(payload, user["id"])
     except tutor.TutorError as e:
         return JSONResponse({"error": str(e)}, status_code=e.status)
     blocked = tutor.LIMITS.take(who)

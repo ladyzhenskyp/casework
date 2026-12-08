@@ -162,7 +162,14 @@ function renderQuizMenu() {
       const here = quiz?.active && quiz.id === q.id;
       return `<button type="button" role="menuitem" class="qm-item" data-quiz="${q.id}" ${lock ? "disabled" : ""} ${here ? 'aria-current="true"' : ""}>
         <span class="ic">${i + 1}</span><span class="t">${esc(q.title)}<small>${esc(q.questions.slice(0, 3).map((x) => x.concept).join(" · "))}</small></span>
-        <span class="s${best == null ? " none" : ""}">${best == null ? "–" : `${best}/${q.questions.length}`}</span></button>`;
+        <span class="s${best == null ? " none" : ""}">${best == null ? "–" : `${best}/${q.questions.length}`}</span></button>`
+        + (progress.generated?.[q.id] || []).map((g) => {
+          const gb = progress.quizzes?.[g.id]?.best;
+          const when = new Date(g.at).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+          return `<button type="button" role="menuitem" class="qm-item gen" data-quiz="${g.id}" ${lock ? "disabled" : ""} ${quiz?.active && quiz.id === g.id ? 'aria-current="true"' : ""}>
+            <span class="ic">↳</span><span class="t">New set<small>Written ${esc(when)} · ${g.questions.length} questions</small></span>
+            <span class="s${gb == null ? " none" : ""}">${gb == null ? "–" : `${gb}/${g.questions.length}`}</span></button>`;
+        }).join("");
     }).join("") + "</div>";
   });
   menu.innerHTML = groups.join("") + '<p class="qm-foot">Practice quizzes: retake any time. They don\'t unlock anything; each level\'s test does.</p>';
@@ -377,8 +384,53 @@ function openPractice(level, { fresh = false } = {}) {
   if (booted) motion.switchIn();
 }
 
+/* ---------------- new questions like these (written by the tutor, checked by the server) ---------------- */
+const genSets = () => Object.values(progress.generated || {}).flat();
+let making = false;
+async function makeVariants(base) {
+  const src = QUIZZES.find((q) => q.id === base);
+  if (!src || making) return;
+  if (!account.user) { account.openAuth("signin"); return; }
+  making = true;
+  setMode("quiz"); quiz.stop(); $("editor-panel").hidden = true; $("results").hidden = true;
+  const card = $("quiz-card");
+  card.innerHTML = `
+    <div class="tags"><span class="tag case">New set</span><span class="tag lvl-${src.level}">${esc(src.title)}</span></div>
+    <h1>Writing new questions like ${esc(src.title)}</h1>
+    <p class="prompt">Same ideas, new examples. Each answer gets checked by running it against the data before you see it. This usually takes 20 to 40 seconds.</p>
+    <ol class="gen-steps" aria-live="polite">
+      <li class="now"><span></span>Writing ${src.questions.length} new questions</li>
+      <li><span></span>Running every answer to check it</li>
+      <li><span></span>Sending back any that fail, once</li>
+    </ol>`;
+  motion.switchIn();
+  const steps = [...card.querySelectorAll(".gen-steps li")];
+  const advance = (i) => steps.forEach((li, k) => { li.className = k < i ? "done" : k === i ? "now" : ""; });
+  const timers = [setTimeout(() => advance(1), 9000), setTimeout(() => advance(2), 18000)];
+  try {
+    const res = await fetch("/api/variants", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ quiz_id: base }) });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || `Couldn't make a new set (HTTP ${res.status}).`);
+    const list = ((progress.generated ||= {})[base] ||= []);
+    list.unshift({ ...data.set, at: new Date().toISOString() });
+    for (const old of list.splice(3)) { delete progress.quizzes?.[old.id]; delete progress.sessions?.[old.id]; }
+    saveProgress();
+    advance(3);
+    timers.forEach(clearTimeout);
+    making = false;
+    setTimeout(() => openQuiz(data.set.id), 350);
+  } catch (err) {
+    timers.forEach(clearTimeout);
+    making = false;
+    card.insertAdjacentHTML("beforeend", `<p class="dsp-err" role="alert">${esc(err.message === "Failed to fetch" ? "Couldn't reach the server. Check your connection and try again." : err.message)}</p>
+      <div class="q-actions"><button type="button" class="next-btn" id="gen-again">Try again</button><button type="button" class="ghost" id="gen-back">Back to ${esc(src.title)}</button></div>`);
+    $("gen-again").addEventListener("click", () => makeVariants(base));
+    $("gen-back").addEventListener("click", () => openQuiz(base));
+  }
+}
+
 function openQuiz(id) {
-  const qz = QUIZZES.find((q) => q.id === id);
+  const qz = QUIZZES.find((q) => q.id === id) || genSets().find((q) => q.id === id);
   if (!qz) return;
   if (levels.lockedBy(qz.level)) { showLocked(qz.level); return; }
   setMode("quiz");
@@ -863,7 +915,7 @@ async function main() {
       try { localStorage.setItem(STORE_KEY, JSON.stringify(progress)); } catch { /* keep in memory */ }
     },
     clearLocal: () => { try { localStorage.removeItem(STORE_KEY); } catch { /* nothing saved */ } },
-    getPlace: () => mode === "quiz" ? ([...QUIZZES, ...TESTS].find((q) => q.id === quiz.id)?.title || (quiz.id?.startsWith("practice-") ? `${levelName(quiz.id.slice(9))} practice` : "A quiz"))
+    getPlace: () => mode === "quiz" ? ([...QUIZZES, ...TESTS, ...genSets()].find((q) => q.id === quiz.id)?.title || (quiz.id?.startsWith("practice-") ? `${levelName(quiz.id.slice(9))} practice` : "A quiz"))
       : mode === "locked" ? "A locked level"
       : mode === "picker" ? `${LEVELS.find(([k]) => k === pickerLevel)?.[1] || ""} drills`
       : current ? `${isDrill(current) ? "Drill" : `Case ${current.id}`}: ${current.title}` : "The workspace",
@@ -882,6 +934,7 @@ async function main() {
       save: (snap) => { (progress.sessions ||= {})[snap.id] = snap; saveProgress(); },
       clear: (id) => { if (progress.sessions?.[id]) { delete progress.sessions[id]; saveProgress(); } },
     },
+    variants: { make: (base) => makeVariants(base) },
     practice: {
       begin: (qz) => { const seen = ((progress.practiceSeen ||= {})[qz.level] ||= {}); for (const k of qz.keys) seen[k] = (seen[k] || 0) + 1; },
       again: (qz) => { if (progress.sessions?.[qz.id]) { delete progress.sessions[qz.id]; saveProgress(); } openPractice(qz.level, { fresh: true }); },
@@ -932,7 +985,7 @@ async function main() {
     onSignIn: () => account.openAuth("signin"),
   });
   const fromHash = (location.hash.match(/case-([A-Z]?\d+)/) || [])[1];
-  const quizHash = (location.hash.match(/quiz-([a-z0-9]+)/) || [])[1];
+  const quizHash = (location.hash.match(/quiz-([a-z0-9-]+)/) || [])[1];
   const drillHash = (location.hash.match(/#drill-([a-z]+\d+)/) || [])[1];
   const drillsHash = (location.hash.match(/#drills-([a-z]+)/) || [])[1];
   const testHash = (location.hash.match(/#(test-[a-z]+)/) || [])[1];
@@ -962,7 +1015,7 @@ async function main() {
 }
 addEventListener("hashchange", () => {
   const id = (location.hash.match(/case-([A-Z]?\d+)/) || [])[1];
-  const qid = (location.hash.match(/quiz-([a-z0-9]+)/) || [])[1];
+  const qid = (location.hash.match(/quiz-([a-z0-9-]+)/) || [])[1];
   const did = (location.hash.match(/#drill-([a-z]+\d+)/) || [])[1];
   const dlv = (location.hash.match(/#drills-([a-z]+)/) || [])[1];
   const tid = (location.hash.match(/#(test-[a-z]+)/) || [])[1];

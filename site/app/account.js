@@ -38,12 +38,19 @@ export function mergeProgress(local, server) {
   out.quizzes ||= {};
   for (const [id, l] of Object.entries(local.quizzes || {})) {
     const s = out.quizzes[id];
-    out.quizzes[id] = !s ? l : { ...s, best: Math.max(l.best ?? 0, s.best ?? 0), attempts: Math.max(l.attempts || 0, s.attempts || 0) };
+    const best = l.best == null && s?.best == null ? null : Math.max(l.best ?? 0, s?.best ?? 0); // never taken stays blank, not 0
+    out.quizzes[id] = !s ? l : { ...s, best, attempts: Math.max(l.attempts || 0, s.attempts || 0) };
   }
   out.tests = mergeTests(local.tests, server.tests);
   // Unfinished quizzes: the most recently touched copy wins. Practice "seen" counts: the larger one.
   out.sessions = { ...(server.sessions || {}) };
   for (const [id, l] of Object.entries(local.sessions || {})) if (!out.sessions[id] || (l.at || "") > (out.sessions[id].at || "")) out.sessions[id] = l;
+  // Tutor-written quiz sets: keep every set from either copy, newest first, three per quiz.
+  out.generated = structuredClone(server.generated || {});
+  for (const [base, sets] of Object.entries(local.generated || {})) {
+    const all = [...(out.generated[base] || []), ...sets.filter((g) => !(out.generated[base] || []).some((x) => x.id === g.id))];
+    out.generated[base] = all.sort((a, b) => (b.at || "").localeCompare(a.at || "")).slice(0, 3);
+  }
   out.practiceSeen = structuredClone(server.practiceSeen || {});
   for (const [lv, seen] of Object.entries(local.practiceSeen || {})) {
     const o = (out.practiceSeen[lv] ||= {});

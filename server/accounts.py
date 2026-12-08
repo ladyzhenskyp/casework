@@ -107,6 +107,13 @@ def _init(con):
       text TEXT NOT NULL,
       created_at TEXT NOT NULL
     );
+    CREATE TABLE IF NOT EXISTS generated_sets (
+      id TEXT PRIMARY KEY,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      base TEXT NOT NULL,
+      data TEXT NOT NULL,
+      created_at TEXT NOT NULL
+    );
     """)
 
 
@@ -404,3 +411,16 @@ def admin_reset_password(email, new_password) -> None:
             raise AccountError("No account with that email.", 404)
         uid = con.execute("SELECT id FROM users WHERE email = ?", (email,)).fetchone()["id"]
         con.execute("DELETE FROM sessions WHERE user_id = ?", (uid,))  # sign them out everywhere
+
+
+# ---------------------------------------------------------------- AI-written quiz sets
+def save_generated(set_id, user_id, base, data) -> None:
+    with db() as con:
+        con.execute("INSERT INTO generated_sets (id, user_id, base, data, created_at) VALUES (?, ?, ?, ?, ?)",
+                    (set_id, user_id, base, json.dumps(data), now()))
+
+
+def get_generated(set_id, user_id):
+    with db() as con:
+        r = con.execute("SELECT data FROM generated_sets WHERE id = ? AND user_id = ?", (set_id, user_id)).fetchone()
+    return json.loads(r["data"]) if r else None

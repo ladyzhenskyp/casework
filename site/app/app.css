@@ -585,3 +585,17 @@ body.booting .shell,body.booting .topbar > :not(.logo){visibility:hidden}
 .qm-sub{margin:6px 8px 0;font-size:10.5px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:#B59C91}
 .q-resumed{margin:10px 0 0;display:inline-flex;align-items:center;gap:10px;font-size:13px;color:var(--mocha);background:var(--cream);border-radius:8px;padding:6px 10px}
 .q-resumed .review-link{padding:0}
+
+/* ---------- tutor-written quiz sets ---------- */
+.gen-steps{list-style:none;margin:18px 0 0;padding:0;display:grid;gap:10px}
+.gen-steps li{display:flex;align-items:center;gap:10px;font-size:14px;color:#B59C91;transition:color .4s ease}
+.gen-steps li span{width:16px;height:16px;border-radius:50%;border:1.5px solid var(--nude);flex:none;transition:background-color .4s ease,border-color .4s ease}
+.gen-steps li.now{color:var(--cocoa)}
+.gen-steps li.now span{border-color:var(--wine);border-top-color:transparent;animation:gen-spin .9s linear infinite}
+.gen-steps li.done{color:var(--ok)}
+.gen-steps li.done span{background:var(--ok);border-color:var(--ok)}
+@keyframes gen-spin{to{transform:rotate(360deg)}}
+.q-gen{margin:12px 0 0;font-size:13px;color:var(--mocha);background:var(--cream);border-radius:8px;padding:8px 10px}
+.qm-item.gen{padding-left:22px}
+.qm-item.gen .ic{background:transparent;color:var(--mocha);font-weight:400}
+@media (prefers-reduced-motion:reduce){.gen-steps li.now span{animation:none}.gen-steps li,.gen-steps li span{transition:none}}

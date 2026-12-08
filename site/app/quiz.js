@@ -20,7 +20,7 @@ function miniTable({ columns, rows }) {
     `<tbody>${rows.map((r) => `<tr>${r.map(cell).join("")}</tr>`).join("")}</tbody></table>`;
 }
 
-export function createQuiz({ getProgress, save, onLeave, openCase, showEditor, onChange, getQuery, test: tests, discuss, session, practice }) {
+export function createQuiz({ getProgress, save, onLeave, openCase, showEditor, onChange, getQuery, test: tests, discuss, session, practice, variants }) {
   let quiz = null;
   let qi = -1;          // -1 intro, questions.length = results
   let answers = [];     // per question: { picked, correct, revealed }
@@ -127,6 +127,8 @@ export function createQuiz({ getProgress, save, onLeave, openCase, showEditor, o
       ...(quiz.qids ? { qids: quiz.qids } : {}), ...(quiz.keys ? { keys: quiz.keys } : {}), at: new Date().toISOString() });
   }
   const isPractice = () => quiz?.kind === "practice";
+  /** Fixed quizzes (and sets written from them) can ask the tutor for a new set on the same ideas. */
+  const canVary = () => Boolean(variants) && (!quiz?.kind || quiz.kind === "generated");
 
   function dots() {
     return `<div class="q-dots" aria-hidden="true">${quiz.questions.map((_, i) => {
@@ -152,8 +154,11 @@ export function createQuiz({ getProgress, save, onLeave, openCase, showEditor, o
         <ul class="q-topics">${quiz.questions.map((x) => `<li><span>${TYPE_LABEL[x.type]}</span>${esc(x.concept)}</li>`).join("")}</ul>
         ${s.best !== null ? `<p class="q-best">Your best score: ${s.best} of ${quiz.questions.length}</p>` : ""}
         ${isPractice() ? `<p class="q-best">${esc(practice.seenText(quiz))}</p>` : ""}
+        ${quiz.kind === "generated" ? '<p class="q-gen">Written by the tutor for you. Every answer was checked by running it against the data. If one seems off, use "I think I was right" and it gets flagged.</p>' : ""}
         <div class="q-actions"><button type="button" class="next-btn" id="q-start">Start${isPractice() ? "" : " quiz"}</button>
-          ${isPractice() ? '<button type="button" class="ghost" id="q-redraw">Draw a different set</button>' : ""}</div>`;
+          ${isPractice() ? '<button type="button" class="ghost" id="q-redraw">Draw a different set</button>' : ""}
+          ${canVary() && s.best !== null ? '<button type="button" class="ghost" id="q-vary">New questions like these</button>' : ""}</div>`;
+      $("q-vary")?.addEventListener("click", () => variants.make(quiz.base || quiz.id));
       $("q-start").addEventListener("click", () => { if (isPractice()) practice.begin(quiz); qi = 0; persist(); save(); render(); });
       $("q-redraw")?.addEventListener("click", () => practice.again(quiz));
     } else if (qi >= quiz.questions.length) {
@@ -284,11 +289,13 @@ export function createQuiz({ getProgress, save, onLeave, openCase, showEditor, o
           <button type="button" class="review-link" data-case="${x.review}">Review case ${x.review}</button></li>`;
       }).join("")}</ul>
       <div class="q-actions">
-        <button type="button" class="next-btn" id="q-retake">${isPractice() ? "New set of questions" : "Retake quiz"}</button>
+        ${canVary() ? '<button type="button" class="next-btn" id="q-vary">New questions like these</button>' : ""}
+        <button type="button" class="${canVary() ? "ghost" : "next-btn"}" id="q-retake">${isPractice() ? "New set of questions" : quiz.kind === "generated" ? "Retake this set" : "Retake quiz"}</button>
         <button type="button" class="ghost" id="q-back">Back to the cases</button>
       </div>`;
     card.querySelectorAll(".review-link").forEach((b) => b.addEventListener("click", () => openCase(b.dataset.case)));
     $("q-retake").addEventListener("click", () => (isPractice() ? practice.again(quiz) : start(quiz)));
+    $("q-vary")?.addEventListener("click", () => variants.make(quiz.base || quiz.id));
     $("q-back").addEventListener("click", () => onLeave());
   }
 

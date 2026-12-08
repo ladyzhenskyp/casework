@@ -300,20 +300,20 @@ class TutorError(Exception):
         self.status = status
 
 
-def _call_claude(system, user, extra=None):
+def _call_claude(system, user, extra=None, max_tokens=None):
     key = os.environ.get("ANTHROPIC_API_KEY", "")
     messages = [{"role": "user", "content": user}]
     if extra:
         messages += extra
     body = {
         "model": MODEL,
-        "max_tokens": MAX_TOKENS,
+        "max_tokens": max_tokens or MAX_TOKENS,
         "system": system,
         "messages": messages,
         "output_config": {"effort": "low"},
     }
     try:
-        r = httpx.post(API_URL, json=body, timeout=45, headers={
+        r = httpx.post(API_URL, json=body, timeout=45 if not max_tokens else 120, headers={
             "x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json"})
     except httpx.HTTPError as e:
         raise TutorError(f"Couldn't reach Claude ({type(e).__name__}).") from e
