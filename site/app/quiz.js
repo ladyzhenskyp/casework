@@ -111,11 +111,13 @@ export function createQuiz({ getProgress, save, onLeave, openCase, showEditor, o
   const q = () => quiz.questions[qi];
 
   let resumed = false;  // this run was picked back up after a refresh
+  let finished = false; // the score is recorded as soon as the last question is answered
   /** Start a quiz, or pick one back up where it was left (after a refresh or a new deploy). */
   function start(qz, { resume = null } = {}) {
-    quiz = qz; qi = -1; answers = []; picked = null; outcome = null; resumed = false;
+    quiz = qz; qi = -1; answers = []; picked = null; outcome = null; resumed = false; finished = false;
     if (resume && resume.qi >= 0 && resume.qi < qz.questions.length) {
       qi = resume.qi; answers = (resume.answers || []).slice(0, qz.questions.length); resumed = true;
+      if (qz.questions.every((_, i) => answers[i])) finishOnce(); // all answered before the refresh: record it now
     }
     render();
   }
@@ -227,8 +229,8 @@ export function createQuiz({ getProgress, save, onLeave, openCase, showEditor, o
     }));
     $("q-check")?.addEventListener("click", check);
     mountTalks(card, () => ({ quizId: origin(qi).quizId, index: origin(qi).index, answer: answers[qi] }));
-    $("q-next")?.addEventListener("click", () => { qi += 1; picked = null; resumed = false; if (qi >= quiz.questions.length) finish(); else persist(); render(); });
-    $("q-reveal")?.addEventListener("click", () => { answers[qi] = { correct: false, revealed: true }; recordAnswer(); persist(); render(); });
+    $("q-next")?.addEventListener("click", () => { qi += 1; picked = null; resumed = false; if (qi >= quiz.questions.length) finishOnce(); else persist(); render(); });
+    $("q-reveal")?.addEventListener("click", () => { answers[qi] = { correct: false, revealed: true }; afterAnswer(); render(); });
     showEditor(x.type === "fix", x, Boolean(a));
   }
 
@@ -236,15 +238,14 @@ export function createQuiz({ getProgress, save, onLeave, openCase, showEditor, o
     const x = q();
     if (picked === null) return;
     answers[qi] = { picked, correct: picked === x.answer };
-    recordAnswer();
-    persist();
+    afterAnswer();
     render();
   }
 
   /** Called by the workspace after a run during a fix question. */
   function fixResult(result) {
     if (!quiz || qi < 0 || qi >= quiz.questions.length || q().type !== "fix" || answers[qi]) return;
-    if (result.match) { answers[qi] = { correct: true }; recordAnswer(); persist(); render(); }
+    if (result.match) { answers[qi] = { correct: true }; afterAnswer(); render(); }
   }
 
   /** Tests keep every answer (and the query behind a fix), so a try can be reviewed later. */
@@ -254,6 +255,18 @@ export function createQuiz({ getProgress, save, onLeave, openCase, showEditor, o
     if (q().type === "fix" && a.correct) a.query = String(getQuery?.() || "").slice(0, 2000);
     tests.record(quiz, qi, a);
     save();
+  }
+
+  /** Record the score once, the moment every question has an answer, so skipping the
+   * results screen (or leaving right after the last answer) never loses it. */
+  function finishOnce() {
+    if (finished || !quiz || quiz.review) return;
+    finished = true;
+    finish();
+  }
+  function afterAnswer() {
+    recordAnswer();
+    if (quiz.questions.every((_, i) => answers[i])) finishOnce(); else persist();
   }
 
   function finish() {
