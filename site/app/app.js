@@ -44,6 +44,7 @@ const findItem = (id) => CASES.find((c) => c.id === id) || DRILLS[id];
 const isDrill = (item) => item?.kind === "drill";
 let quiz = null; // quiz controller; quiz.active while a quiz or test is open
 let levels = null; // level tests and locks (levels.js)
+let tutorOn = false; // the server has a Claude key, so tests can get tutor-written versions
 let pendingUnlock = []; // levels a test just opened, animated on the next case-list draw
 const levelName = (lv) => LEVELS.find(([k]) => k === lv)?.[1] || lv;
 const TEST_SVG = '<svg viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M3 2.5h6v7.5H3zM4.6 5h2.8M4.6 7h2" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round"/></svg>';
@@ -325,28 +326,43 @@ function showLocked(level) {
 }
 
 /** Start a test: a fresh version drawn from its pool. */
-function openTest(id) {
+/** The questions of a tutor-written test version, fetched from the server, with where each came from. */
+async function writtenSet(test, gen) {
+  try {
+    const res = await fetch(`/api/generated/${encodeURIComponent(gen)}`, { credentials: "same-origin" });
+    if (!res.ok) return null;
+    const { set } = await res.json();
+    return { questions: set.questions, gen: set.id,
+      origins: set.sources.map((src, k) => (src.pool != null ? { quizId: test.id, index: src.pool } : { quizId: set.id, index: k })) };
+  } catch { return null; }
+}
+
+async function openTest(id) {
   const t = TESTS.find((x) => x.id === id);
   if (!t) return;
   if (levels.lockedBy(t.level)) { showLocked(t.level); return; }
   // A try left partway (a refresh, a new deploy) picks up where it was, with the same questions.
   const saved = progress.sessions?.[t.id];
   const last = levels.testState(t.id).attempts.at(-1);
-  const resume = saved && last && last.score === null && JSON.stringify(saved.qids) === JSON.stringify(last.qids) ? saved : null;
+  let resume = saved && last && last.score === null && JSON.stringify(saved.qids) === JSON.stringify(last.qids) ? saved : null;
+  const written = resume && last.gen ? await writtenSet(t, last.gen) : null;
+  if (resume && last.gen && !written) resume = null; // couldn't fetch it: offer a new version instead
   const qids = resume ? resume.qids : levels.pickVersion(t);
   setMode("quiz");
-  quiz.start({ ...t, qids, questions: qids.map((i) => t.questions[i]) }, { resume });
+  quiz.start({ ...t, qids, questions: qids.map((i) => t.questions[i]), ...(written || {}) }, { resume });
   history.replaceState(null, "", `#${t.id}`);
   renderNav();
   if (booted) motion.switchIn();
 }
 
 /** Look back at a past try: every question with your answer, the right one, and why. */
-function openTestReview(id, idx) {
+async function openTestReview(id, idx) {
   const t = TESTS.find((x) => x.id === id);
-  if (!t || !levels.testState(id).attempts[idx]) return;
+  const attempt = levels.testState(id).attempts[idx];
+  if (!t || !attempt) return;
+  const written = attempt.gen ? await writtenSet(t, attempt.gen) : null;
   setMode("quiz");
-  quiz.review(t, idx);
+  quiz.review(t, idx, written);
   history.replaceState(null, "", `#${t.id}`);
   renderNav();
   window.scrollTo(0, 0);
@@ -906,6 +922,7 @@ async function main() {
   for (const set of DRILL_SETS) for (const d of set.drills) DRILLS[d.id] = d;
   levels = createLevels({ levels: LEVELS, getProgress: () => progress, getCases: () => CASES, getDrills: () => Object.values(DRILLS), getTests: () => TESTS });
   levels.setLocks(config.levelLocks);
+  tutorOn = Boolean(config.tutor);
   account = createAccount({
     getProgress: () => progress,
     setProgress: (p) => {
@@ -950,7 +967,7 @@ async function main() {
         const s = levels.testState(qz.id);
         const when = s.passedAt ? new Date(s.passedAt).toLocaleDateString(undefined, { month: "short", day: "numeric" }) : "";
         const fmt = (d) => new Date(d).toLocaleDateString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
-        return { levelName: levelName(qz.level), passed: s.passed, tries: s.attempts.length,
+        return { levelName: levelName(qz.level), passed: s.passed, tries: s.attempts.length, fresh: tutorOn && Boolean(account.user),
           passedText: `on ${when}${s.passScore ? ` with ${s.passScore} of ${qz.size}` : ""}`,
           attempts: s.attempts.map((a, i) => ({ n: i + 1, when: fmt(a.at), score: a.score, size: a.qids.length, left: a.score === null,
             passed: a.score !== null && a.score >= qz.pass_mark, hasAnswers: Boolean(a.answers?.some(Boolean)) })) };
@@ -959,7 +976,25 @@ async function main() {
       openReview: (id, idx) => openTestReview(id, idx),
       lastTry: (id) => levels.testState(id).attempts.length - 1,
       attempt: (id, idx) => ({ def: TESTS.find((t) => t.id === id), attempt: levels.testState(id).attempts[idx], n: idx + 1 }),
-      begin: (qz) => levels.begin(qz, qz.qids),
+      // Each new try asks the tutor for fresh questions on the drawn ideas; the server checks every answer
+      // and swaps in the built-in question for any that fail. No tutor: the built-in questions are used.
+      begin: async (qz) => {
+        let out = null, note = null;
+        if (tutorOn && account.user) {
+          try {
+            const res = await fetch("/api/test-version", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" },
+              body: JSON.stringify({ test_id: qz.id, qids: qz.qids }) });
+            const data = await res.json().catch(() => ({}));
+            note = data.note || (res.ok ? null : "The tutor couldn't write a new version just now, so this try uses the built-in questions.");
+            if (res.ok && data.set) {
+              out = { questions: data.set.questions, gen: data.set.id,
+                origins: data.set.sources.map((src, k) => (src.pool != null ? { quizId: qz.id, index: src.pool } : { quizId: data.set.id, index: k })) };
+            }
+          } catch { note = "Couldn't reach the tutor, so this try uses the built-in questions."; }
+        }
+        levels.begin(qz, qz.qids, out?.gen);
+        return { ...(out || {}), note };
+      },
       finish: (qz, score) => {
         const opened = levels.finish(qz, score);
         pendingUnlock = opened;

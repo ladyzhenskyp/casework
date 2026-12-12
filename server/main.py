@@ -69,7 +69,7 @@ def level_locks() -> bool:
 
 @app.get("/api/config")
 def config():
-    return {"loginRequired": login_required(), "levelLocks": level_locks()}
+    return {"loginRequired": login_required(), "levelLocks": level_locks(), "tutor": bool(tutor.os.environ.get("ANTHROPIC_API_KEY"))}
 
 
 @app.get("/api/health")
@@ -228,6 +228,40 @@ def variants_set(payload: dict, request: Request):
         return JSONResponse({"error": str(e)}, status_code=e.status)
     accounts.save_generated(data["id"], user["id"], data["base"], data)
     return {"set": data, "remaining": tutor.LIMITS.remaining(who)}
+
+
+@app.post("/api/test-version")
+def test_version(payload: dict, request: Request):
+    """A new version of a level test, written by the tutor and checked by running each answer.
+    Without the tutor (no key, no sign-in, or a failure) the test simply uses its built-in questions."""
+    if not same_site(request):
+        return refuse("Request blocked.", 403)
+    user = current_user(request)
+    if not user or not tutor.os.environ.get("ANTHROPIC_API_KEY"):
+        return {"set": None}
+    who = f"user:{user['id']}"
+    if tutor.LIMITS.take(who):
+        return {"set": None, "note": "The tutor has used up today's replies, so this try uses the built-in questions."}
+    try:
+        data = variants.test_version(payload.get("test_id"), payload.get("qids") or [])
+    except tutor.TutorError as e:
+        tutor.LIMITS.refund(who)
+        return JSONResponse({"error": str(e)}, status_code=e.status)
+    if not data["new"]:
+        tutor.LIMITS.refund(who)
+        return {"set": None, "note": "The tutor couldn't write new questions that passed the checks, so this try uses the built-in questions."}
+    accounts.save_generated(data["id"], user["id"], data["base"], data)
+    return {"set": data}
+
+
+@app.get("/api/generated/{set_id}")
+def generated_set(set_id: str, request: Request):
+    """A tutor-written set, for reviewing or resuming it. Only its owner can read it."""
+    user = current_user(request)
+    data = accounts.get_generated(set_id, user["id"]) if user else None
+    if not data:
+        return refuse("Not found.", 404)
+    return {"set": data}
 
 
 @app.post("/api/dispute")

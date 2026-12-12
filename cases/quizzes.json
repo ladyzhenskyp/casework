@@ -147,7 +147,26 @@
      }
     ],
     "answer": 0,
-    "explain": "`trim(' ')` becomes empty text, which equals '', so the space is dropped. NULL is dropped too: comparing NULL to anything gives \"unknown\", and WHERE only keeps rows that are true."
+    "explain": "`trim(' ')` becomes empty text, which equals '', so the space is dropped. NULL is dropped too: comparing NULL to anything gives \"unknown\", and WHERE only keeps rows that are true.",
+    "tables": [
+     {
+      "name": "t",
+      "columns": [
+       "category"
+      ],
+      "rows": [
+       [
+        "Billing"
+       ],
+       [
+        " "
+       ],
+       [
+        null
+       ]
+      ]
+     }
+    ]
    },
    {
     "type": "predict",
@@ -227,7 +246,41 @@
      }
     ],
     "answer": 1,
-    "explain": "A LEFT JOIN keeps every org. Org 1 finds its customer. Orgs 2 and 3 find no partner, so the customer side comes back NULL. Filtering for that NULL is how you find the unmatched ones."
+    "explain": "A LEFT JOIN keeps every org. Org 1 finds its customer. Orgs 2 and 3 find no partner, so the customer side comes back NULL. Filtering for that NULL is how you find the unmatched ones.",
+    "tables": [
+     {
+      "name": "orgs",
+      "columns": [
+       "org_id",
+       "crm_customer_id"
+      ],
+      "rows": [
+       [
+        1,
+        "C-101"
+       ],
+       [
+        2,
+        "C-999"
+       ],
+       [
+        3,
+        null
+       ]
+      ]
+     },
+     {
+      "name": "customers",
+      "columns": [
+       "customer_id"
+      ],
+      "rows": [
+       [
+        "C-101"
+       ]
+      ]
+     }
+    ]
    },
    {
     "type": "spot",
@@ -442,7 +495,29 @@
      }
     ],
     "answer": 1,
-    "explain": "CASE reads its WHEN lines top to bottom and stops at the first one that's true. 1 and 2 are both `<= 7`, so they land in '3-7 days' before the `<= 2` line is ever checked. Put the smallest bucket first. Each WHEN also needs a real yes-or-no test, like `days <= 2`; the label after THEN is only text."
+    "explain": "CASE reads its WHEN lines top to bottom and stops at the first one that's true. 1 and 2 are both `<= 7`, so they land in '3-7 days' before the `<= 2` line is ever checked. Put the smallest bucket first. Each WHEN also needs a real yes-or-no test, like `days <= 2`; the label after THEN is only text.",
+    "tables": [
+     {
+      "name": "t",
+      "columns": [
+       "days"
+      ],
+      "rows": [
+       [
+        1
+       ],
+       [
+        2
+       ],
+       [
+        5
+       ],
+       [
+        9
+       ]
+      ]
+     }
+    ]
    },
    {
     "type": "spot",
@@ -541,7 +616,26 @@
      }
     ],
     "answer": 0,
-    "explain": "`!=` (also written `<>`) means not equal to, so 'closed' is dropped. NULL is dropped too: NULL means \"unknown\", so SQL can't say it's different from 'closed', and WHERE only keeps rows that are definitely true. Add `OR status IS NULL` if you want those rows."
+    "explain": "`!=` (also written `<>`) means not equal to, so 'closed' is dropped. NULL is dropped too: NULL means \"unknown\", so SQL can't say it's different from 'closed', and WHERE only keeps rows that are definitely true. Add `OR status IS NULL` if you want those rows.",
+    "tables": [
+     {
+      "name": "t",
+      "columns": [
+       "status"
+      ],
+      "rows": [
+       [
+        "open"
+       ],
+       [
+        "closed"
+       ],
+       [
+        null
+       ]
+      ]
+     }
+    ]
    },
    {
     "type": "spot",
@@ -645,7 +739,34 @@
      }
     ],
     "answer": 1,
-    "explain": "DISTINCT looks at the whole row you select, not one column. Only the two (1, email) rows are exact copies, so one of them goes. (1, chat) stays because its channel is different."
+    "explain": "DISTINCT looks at the whole row you select, not one column. Only the two (1, email) rows are exact copies, so one of them goes. (1, chat) stays because its channel is different.",
+    "tables": [
+     {
+      "name": "t",
+      "columns": [
+       "org",
+       "channel"
+      ],
+      "rows": [
+       [
+        1,
+        "email"
+       ],
+       [
+        1,
+        "email"
+       ],
+       [
+        1,
+        "chat"
+       ],
+       [
+        2,
+        "email"
+       ]
+      ]
+     }
+    ]
    },
    {
     "type": "choice",
@@ -804,7 +925,26 @@
      }
     ],
     "answer": 0,
-    "explain": "`trim` removes spaces from both ends, never from the middle. '  billing  ' becomes 'billing' (7), a lone space becomes empty text (0), and 'account settings' keeps its inner space (16). To remove every space, you'd need `replace(v, ' ', '')`."
+    "explain": "`trim` removes spaces from both ends, never from the middle. '  billing  ' becomes 'billing' (7), a lone space becomes empty text (0), and 'account settings' keeps its inner space (16). To remove every space, you'd need `replace(v, ' ', '')`.",
+    "tables": [
+     {
+      "name": "t",
+      "columns": [
+       "v"
+      ],
+      "rows": [
+       [
+        "  billing  "
+       ],
+       [
+        " "
+       ],
+       [
+        "account settings"
+       ]
+      ]
+     }
+    ]
    },
    {
     "type": "choice",
@@ -901,7 +1041,23 @@
      }
     ],
     "answer": 0,
-    "explain": "Anything compared with NULL using = gives \"unknown\", even NULL itself, so no row passes. To find missing values, write `WHERE customer_id IS NULL`. That's the check that finds the unmatched rows after a LEFT JOIN."
+    "explain": "Anything compared with NULL using = gives \"unknown\", even NULL itself, so no row passes. To find missing values, write `WHERE customer_id IS NULL`. That's the check that finds the unmatched rows after a LEFT JOIN.",
+    "tables": [
+     {
+      "name": "t",
+      "columns": [
+       "customer_id"
+      ],
+      "rows": [
+       [
+        "C-101"
+       ],
+       [
+        null
+       ]
+      ]
+     }
+    ]
    },
    {
     "type": "fix",
@@ -1106,7 +1262,38 @@
      }
     ],
     "answer": 0,
-    "explain": "The CASE turns each row into a 1 (urgent) or a 0 (not), and SUM adds them up per group, so it counts only the urgent ones. COUNT(*) still counts every row. Chat has no urgent tickets, so its sum is 0, and it still gets a row."
+    "explain": "The CASE turns each row into a 1 (urgent) or a 0 (not), and SUM adds them up per group, so it counts only the urgent ones. COUNT(*) still counts every row. Chat has no urgent tickets, so its sum is 0, and it still gets a row.",
+    "tables": [
+     {
+      "name": "t",
+      "columns": [
+       "channel",
+       "priority"
+      ],
+      "rows": [
+       [
+        "email",
+        "urgent"
+       ],
+       [
+        "email",
+        "low"
+       ],
+       [
+        "email",
+        "urgent"
+       ],
+       [
+        "chat",
+        "low"
+       ],
+       [
+        "chat",
+        "low"
+       ]
+      ]
+     }
+    ]
    },
    {
     "type": "choice",
@@ -1188,7 +1375,20 @@
      }
     ],
     "answer": 0,
-    "explain": "`date_trunc('week', ...)` rounds down to the Monday that starts the week, here Monday, August 31. That's why a week can belong to August even when most of its days are in September."
+    "explain": "`date_trunc('week', ...)` rounds down to the Monday that starts the week, here Monday, August 31. That's why a week can belong to August even when most of its days are in September.",
+    "tables": [
+     {
+      "name": "t",
+      "columns": [
+       "d"
+      ],
+      "rows": [
+       [
+        "2026-09-03"
+       ]
+      ]
+     }
+    ]
    },
    {
     "type": "fix",
@@ -1356,7 +1556,54 @@
      }
     ],
     "answer": 0,
-    "explain": "WHERE runs first and drops the closed tickets. Then GROUP BY counts what's left per agent: a 2, b 1, c 3. HAVING runs last and drops groups below 2, so b goes."
+    "explain": "WHERE runs first and drops the closed tickets. Then GROUP BY counts what's left per agent: a 2, b 1, c 3. HAVING runs last and drops groups below 2, so b goes.",
+    "tables": [
+     {
+      "name": "t",
+      "columns": [
+       "agent",
+       "status"
+      ],
+      "rows": [
+       [
+        "a",
+        "open"
+       ],
+       [
+        "a",
+        "open"
+       ],
+       [
+        "a",
+        "closed"
+       ],
+       [
+        "b",
+        "open"
+       ],
+       [
+        "b",
+        "closed"
+       ],
+       [
+        "b",
+        "closed"
+       ],
+       [
+        "c",
+        "open"
+       ],
+       [
+        "c",
+        "open"
+       ],
+       [
+        "c",
+        "open"
+       ]
+      ]
+     }
+    ]
    },
    {
     "type": "fix",
@@ -1438,7 +1685,35 @@
      }
     ],
     "answer": 0,
-    "explain": "The CTE makes one row per org: 4, 1 and 1. AVG then averages those three counts: 6 divided by 3 is 2. That's \"the average org\". Averaging straight over the ticket rows would answer a different question."
+    "explain": "The CTE makes one row per org: 4, 1 and 1. AVG then averages those three counts: 6 divided by 3 is 2. That's \"the average org\". Averaging straight over the ticket rows would answer a different question.",
+    "tables": [
+     {
+      "name": "t",
+      "columns": [
+       "org"
+      ],
+      "rows": [
+       [
+        1
+       ],
+       [
+        1
+       ],
+       [
+        1
+       ],
+       [
+        1
+       ],
+       [
+        2
+       ],
+       [
+        3
+       ]
+      ]
+     }
+    ]
    },
    {
     "type": "choice",
@@ -1555,7 +1830,34 @@
      }
     ],
     "answer": 1,
-    "explain": "AND is handled before OR, so this reads as \"(urgent and open) or pending\". The low-priority pending ticket gets in through the OR. Use `status IN ('open', 'pending')` or parentheses to keep both tests tied to urgent."
+    "explain": "AND is handled before OR, so this reads as \"(urgent and open) or pending\". The low-priority pending ticket gets in through the OR. Use `status IN ('open', 'pending')` or parentheses to keep both tests tied to urgent.",
+    "tables": [
+     {
+      "name": "t",
+      "columns": [
+       "priority",
+       "status"
+      ],
+      "rows": [
+       [
+        "urgent",
+        "open"
+       ],
+       [
+        "urgent",
+        "closed"
+       ],
+       [
+        "low",
+        "open"
+       ],
+       [
+        "low",
+        "pending"
+       ]
+      ]
+     }
+    ]
    },
    {
     "type": "spot",
@@ -1663,7 +1965,30 @@
     ],
     "answer": 0,
     "ordered": true,
-    "explain": "ORDER BY sorts by the first column, and only uses the second to break ties. 09:00 comes before 08:00 because of DESC. Ids 3 and 7 tie on time, so `id ASC` puts 3 first."
+    "explain": "ORDER BY sorts by the first column, and only uses the second to break ties. 09:00 comes before 08:00 because of DESC. Ids 3 and 7 tie on time, so `id ASC` puts 3 first.",
+    "tables": [
+     {
+      "name": "t",
+      "columns": [
+       "id",
+       "created"
+      ],
+      "rows": [
+       [
+        7,
+        "09:00"
+       ],
+       [
+        3,
+        "09:00"
+       ],
+       [
+        5,
+        "08:00"
+       ]
+      ]
+     }
+    ]
    },
    {
     "type": "choice",
@@ -1802,7 +2127,7 @@
     "concept": "Cleaning text in layers",
     "review": "03",
     "title": "One clean label",
-    "prompt": "What does this return?",
+    "prompt": "The table holds one value: '  Billing-issue ' (two spaces before, one after). What does this return?",
     "code": "SELECT lower(trim(replace(v, '-issue', ''))) AS clean\nFROM t",
     "options": [
      {
@@ -1847,7 +2172,20 @@
      }
     ],
     "answer": 0,
-    "explain": "The innermost function runs first: replace drops '-issue', trim removes the outside spaces, and lower makes it lowercase. The result is 'billing'."
+    "explain": "The innermost function runs first: replace drops '-issue', trim removes the outside spaces, and lower makes it lowercase. The result is 'billing'.",
+    "tables": [
+     {
+      "name": "t",
+      "columns": [
+       "v"
+      ],
+      "rows": [
+       [
+        "  Billing-issue "
+       ]
+      ]
+     }
+    ]
    },
    {
     "type": "predict",
@@ -1908,7 +2246,29 @@
      }
     ],
     "answer": 0,
-    "explain": "`= ''` only matches text with zero characters, so the single space slips through. To catch spaces too, compare the trimmed value: `trim(v) = ''`."
+    "explain": "`= ''` only matches text with zero characters, so the single space slips through. To catch spaces too, compare the trimmed value: `trim(v) = ''`.",
+    "tables": [
+     {
+      "name": "t",
+      "columns": [
+       "v"
+      ],
+      "rows": [
+       [
+        "login"
+       ],
+       [
+        ""
+       ],
+       [
+        " "
+       ],
+       [
+        null
+       ]
+      ]
+     }
+    ]
    },
    {
     "type": "spot",
@@ -2017,7 +2377,39 @@
      }
     ],
     "answer": 0,
-    "explain": "The LEFT JOIN keeps orgs 2 and 3 with a NULL plan, but then WHERE tests `c.plan = 'pro'`, and NULL isn't 'pro', so they're dropped. A filter on the right-hand table in WHERE undoes the LEFT."
+    "explain": "The LEFT JOIN keeps orgs 2 and 3 with a NULL plan, but then WHERE tests `c.plan = 'pro'`, and NULL isn't 'pro', so they're dropped. A filter on the right-hand table in WHERE undoes the LEFT.",
+    "tables": [
+     {
+      "name": "orgs",
+      "columns": [
+       "org_id"
+      ],
+      "rows": [
+       [
+        1
+       ],
+       [
+        2
+       ],
+       [
+        3
+       ]
+      ]
+     },
+     {
+      "name": "customers",
+      "columns": [
+       "org_id",
+       "plan"
+      ],
+      "rows": [
+       [
+        1,
+        "pro"
+       ]
+      ]
+     }
+    ]
    },
    {
     "type": "fix",
@@ -2302,7 +2694,26 @@
      }
     ],
     "answer": 0,
-    "explain": "Aggregates like AVG, SUM and COUNT(x) skip NULLs. AVG is (2 + 4) / 2 = 3, not 6 / 3. COUNT(*) still counts all three rows."
+    "explain": "Aggregates like AVG, SUM and COUNT(x) skip NULLs. AVG is (2 + 4) / 2 = 3, not 6 / 3. COUNT(*) still counts all three rows.",
+    "tables": [
+     {
+      "name": "t",
+      "columns": [
+       "x"
+      ],
+      "rows": [
+       [
+        2
+       ],
+       [
+        null
+       ],
+       [
+        4
+       ]
+      ]
+     }
+    ]
    },
    {
     "type": "spot",
@@ -2421,7 +2832,26 @@
      }
     ],
     "answer": 0,
-    "explain": "When no WHEN is true and there's no ELSE, CASE gives NULL. The row stays; only its label is missing. Add `ELSE 'stale'` to catch everything else."
+    "explain": "When no WHEN is true and there's no ELSE, CASE gives NULL. The row stays; only its label is missing. Add `ELSE 'stale'` to catch everything else.",
+    "tables": [
+     {
+      "name": "t",
+      "columns": [
+       "days"
+      ],
+      "rows": [
+       [
+        1
+       ],
+       [
+        5
+       ],
+       [
+        9
+       ]
+      ]
+     }
+    ]
    },
    {
     "type": "spot",
@@ -2443,7 +2873,7 @@
     "concept": "date_trunc keeps the start",
     "review": "B4",
     "title": "The last minute of July",
-    "prompt": "What does this return?",
+    "prompt": "The table holds one timestamp: July 31, 2026 at 11:59 PM. What does this return?",
     "code": "SELECT date_trunc('month', ts) AS month\nFROM t",
     "options": [
      {
@@ -2488,7 +2918,20 @@
      }
     ],
     "answer": 0,
-    "explain": "date_trunc always rounds down, to the start of the unit. Any moment in July becomes July 1, even the last minute of the month."
+    "explain": "date_trunc always rounds down, to the start of the unit. Any moment in July becomes July 1, even the last minute of the month.",
+    "tables": [
+     {
+      "name": "t",
+      "columns": [
+       "ts"
+      ],
+      "rows": [
+       [
+        "2026-07-31 23:59:00"
+       ]
+      ]
+     }
+    ]
    },
    {
     "type": "spot",
@@ -2600,7 +3043,35 @@
      }
     ],
     "answer": 0,
-    "explain": "The CTE gives one row per org (4, 1, 1), and the small query in parentheses works out their average, 2. Only org 1 is above it."
+    "explain": "The CTE gives one row per org (4, 1, 1), and the small query in parentheses works out their average, 2. Only org 1 is above it.",
+    "tables": [
+     {
+      "name": "t",
+      "columns": [
+       "org"
+      ],
+      "rows": [
+       [
+        1
+       ],
+       [
+        1
+       ],
+       [
+        1
+       ],
+       [
+        1
+       ],
+       [
+        2
+       ],
+       [
+        3
+       ]
+      ]
+     }
+    ]
    },
    {
     "type": "choice",
@@ -2691,7 +3162,38 @@
      }
     ],
     "answer": 0,
-    "explain": "GROUP BY adds up each customer's orders first (a 70, b 50, c 30), then HAVING keeps the groups whose total is at least 50. No single order of a's is 50, but its total is."
+    "explain": "GROUP BY adds up each customer's orders first (a 70, b 50, c 30), then HAVING keeps the groups whose total is at least 50. No single order of a's is 50, but its total is.",
+    "tables": [
+     {
+      "name": "t",
+      "columns": [
+       "customer",
+       "amount"
+      ],
+      "rows": [
+       [
+        "a",
+        30
+       ],
+       [
+        "a",
+        40
+       ],
+       [
+        "b",
+        50
+       ],
+       [
+        "c",
+        20
+       ],
+       [
+        "c",
+        10
+       ]
+      ]
+     }
+    ]
    }
   ]
  },
@@ -2757,7 +3259,26 @@
      }
     ],
     "answer": 0,
-    "explain": "Every status is different from at least one of the two, so OR lets every row through. To leave out both, use AND (`status != 'open' AND status != 'pending'`), or more simply `status NOT IN ('open', 'pending')`."
+    "explain": "Every status is different from at least one of the two, so OR lets every row through. To leave out both, use AND (`status != 'open' AND status != 'pending'`), or more simply `status NOT IN ('open', 'pending')`.",
+    "tables": [
+     {
+      "name": "t",
+      "columns": [
+       "status"
+      ],
+      "rows": [
+       [
+        "open"
+       ],
+       [
+        "pending"
+       ],
+       [
+        "closed"
+       ]
+      ]
+     }
+    ]
    },
    {
     "type": "spot",
@@ -2832,7 +3353,26 @@
      }
     ],
     "answer": 0,
-    "explain": "IN compares with `=`, and `NULL = NULL` is unknown, not true, so the NULL row is dropped even though NULL is in the list. To include missing values, add `OR status IS NULL`."
+    "explain": "IN compares with `=`, and `NULL = NULL` is unknown, not true, so the NULL row is dropped even though NULL is in the list. To include missing values, add `OR status IS NULL`.",
+    "tables": [
+     {
+      "name": "t",
+      "columns": [
+       "status"
+      ],
+      "rows": [
+       [
+        "open"
+       ],
+       [
+        "closed"
+       ],
+       [
+        null
+       ]
+      ]
+     }
+    ]
    },
    {
     "type": "fix",
@@ -3014,7 +3554,26 @@
      }
     ],
     "answer": 0,
-    "explain": "lower() fixes capital letters but not spaces, so 'billing ' still has its trailing space and doesn't equal 'billing'. `trim(lower(v))` handles both."
+    "explain": "lower() fixes capital letters but not spaces, so 'billing ' still has its trailing space and doesn't equal 'billing'. `trim(lower(v))` handles both.",
+    "tables": [
+     {
+      "name": "t",
+      "columns": [
+       "v"
+      ],
+      "rows": [
+       [
+        "Billing"
+       ],
+       [
+        "billing "
+       ],
+       [
+        "BILLING"
+       ]
+      ]
+     }
+    ]
    },
    {
     "type": "predict",
@@ -3081,7 +3640,26 @@
      }
     ],
     "answer": 0,
-    "explain": "DISTINCT works on what you select, after trim has run. All three become 'a', so one row is left. That's why cleaning comes before counting or de-duplicating."
+    "explain": "DISTINCT works on what you select, after trim has run. All three become 'a', so one row is left. That's why cleaning comes before counting or de-duplicating.",
+    "tables": [
+     {
+      "name": "t",
+      "columns": [
+       "v"
+      ],
+      "rows": [
+       [
+        " a"
+       ],
+       [
+        "a"
+       ],
+       [
+        "a "
+       ]
+      ]
+     }
+    ]
    },
    {
     "type": "choice",
@@ -3191,7 +3769,40 @@
      }
     ],
     "answer": 0,
-    "explain": "A join returns one row for every match. Org 1 matches two customers, so it appears twice. Org 2 has none, and LEFT JOIN keeps it with NULL. Watch for this when counting after a join."
+    "explain": "A join returns one row for every match. Org 1 matches two customers, so it appears twice. Org 2 has none, and LEFT JOIN keeps it with NULL. Watch for this when counting after a join.",
+    "tables": [
+     {
+      "name": "orgs",
+      "columns": [
+       "org_id"
+      ],
+      "rows": [
+       [
+        1
+       ],
+       [
+        2
+       ]
+      ]
+     },
+     {
+      "name": "customers",
+      "columns": [
+       "org_id",
+       "name"
+      ],
+      "rows": [
+       [
+        1,
+        "x"
+       ],
+       [
+        1,
+        "y"
+       ]
+      ]
+     }
+    ]
    },
    {
     "type": "choice",
@@ -3298,7 +3909,34 @@
      }
     ],
     "answer": 0,
-    "explain": "COUNT(*) counts every ticket in the group. COUNT(DISTINCT org) counts each org once per group, so email's two org-1 tickets count as one org."
+    "explain": "COUNT(*) counts every ticket in the group. COUNT(DISTINCT org) counts each org once per group, so email's two org-1 tickets count as one org.",
+    "tables": [
+     {
+      "name": "t",
+      "columns": [
+       "channel",
+       "org"
+      ],
+      "rows": [
+       [
+        "email",
+        1
+       ],
+       [
+        "email",
+        1
+       ],
+       [
+        "email",
+        2
+       ],
+       [
+        "chat",
+        1
+       ]
+      ]
+     }
+    ]
    },
    {
     "type": "predict",
@@ -3358,7 +3996,26 @@
      }
     ],
     "answer": 0,
-    "explain": "On text, MIN and MAX go by alphabetical order: 'Al' comes first and 'carl' last. They don't measure length. (Capital letters sort before lowercase, so cleaning with lower() first keeps the order fair.)"
+    "explain": "On text, MIN and MAX go by alphabetical order: 'Al' comes first and 'carl' last. They don't measure length. (Capital letters sort before lowercase, so cleaning with lower() first keeps the order fair.)",
+    "tables": [
+     {
+      "name": "t",
+      "columns": [
+       "name"
+      ],
+      "rows": [
+       [
+        "bob"
+       ],
+       [
+        "Al"
+       ],
+       [
+        "carl"
+       ]
+      ]
+     }
+    ]
    },
    {
     "type": "predict",
@@ -3430,7 +4087,26 @@
      }
     ],
     "answer": 0,
-    "explain": "GROUP BY puts all the NULLs together in one group, so they show up as a row with a blank label. Filter them out in WHERE, or label them with a CASE, if you don't want that row."
+    "explain": "GROUP BY puts all the NULLs together in one group, so they show up as a row with a blank label. Filter them out in WHERE, or label them with a CASE, if you don't want that row.",
+    "tables": [
+     {
+      "name": "t",
+      "columns": [
+       "v"
+      ],
+      "rows": [
+       [
+        "a"
+       ],
+       [
+        null
+       ],
+       [
+        null
+       ]
+      ]
+     }
+    ]
    },
    {
     "type": "fix",
@@ -3531,7 +4207,26 @@
      }
     ],
     "answer": 0,
-    "explain": "With no ELSE, the CASE gives NULL for the low tickets, and COUNT skips NULLs, so only the urgent one counts. With `ELSE 0` COUNT would count all three; `SUM(CASE ... THEN 1 ELSE 0 END)` works either way."
+    "explain": "With no ELSE, the CASE gives NULL for the low tickets, and COUNT skips NULLs, so only the urgent one counts. With `ELSE 0` COUNT would count all three; `SUM(CASE ... THEN 1 ELSE 0 END)` works either way.",
+    "tables": [
+     {
+      "name": "t",
+      "columns": [
+       "p"
+      ],
+      "rows": [
+       [
+        "urgent"
+       ],
+       [
+        "low"
+       ],
+       [
+        "low"
+       ]
+      ]
+     }
+    ]
    },
    {
     "type": "predict",
@@ -3583,7 +4278,29 @@
      }
     ],
     "answer": 0,
-    "explain": "1 urgent divided by 4 tickets is 0.25, a share between 0 and 1. In DuckDB, `/` keeps the decimals. Multiply by 100 if you want a percentage."
+    "explain": "1 urgent divided by 4 tickets is 0.25, a share between 0 and 1. In DuckDB, `/` keeps the decimals. Multiply by 100 if you want a percentage.",
+    "tables": [
+     {
+      "name": "t",
+      "columns": [
+       "p"
+      ],
+      "rows": [
+       [
+        "urgent"
+       ],
+       [
+        "low"
+       ],
+       [
+        "low"
+       ],
+       [
+        "normal"
+       ]
+      ]
+     }
+    ]
    },
    {
     "type": "spot",
@@ -3746,7 +4463,35 @@
      }
     ],
     "answer": 0,
-    "explain": "The CTE makes one row per week with its count, so the outer query's WHERE can test `n` like any column. That's the same job HAVING does in one step."
+    "explain": "The CTE makes one row per week with its count, so the outer query's WHERE can test `n` like any column. That's the same job HAVING does in one step.",
+    "tables": [
+     {
+      "name": "t",
+      "columns": [
+       "wk"
+      ],
+      "rows": [
+       [
+        1
+       ],
+       [
+        1
+       ],
+       [
+        1
+       ],
+       [
+        2
+       ],
+       [
+        3
+       ],
+       [
+        3
+       ]
+      ]
+     }
+    ]
    }
   ]
  }

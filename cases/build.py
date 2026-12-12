@@ -6,6 +6,7 @@ Writes:
 """
 import glob
 import json
+import re
 import os
 from collections import Counter
 from datetime import date, datetime
@@ -117,6 +118,18 @@ def build_drills(con):
     print(f"wrote drills.json ({(HERE / 'drills.json').stat().st_size:,} bytes)")
 
 
+TABLE_DEF = re.compile(r"(\w+)\s*\(([^)]*)\)\s+AS\s*\(\s*VALUES", re.I)
+
+
+def example_tables(con, setup):
+    """The small invented tables behind a predict question, as {name, columns, rows}."""
+    out = []
+    for name, _ in TABLE_DEF.findall(setup):
+        cols, rows = run(con, setup + f"\nSELECT * FROM {name}")
+        out.append({"name": name, "columns": cols, "rows": rows})
+    return out
+
+
 def build_quizzes(con):
     """Verify every quiz answer that can be checked by running SQL, then write quizzes.json."""
     from quizzes import QUIZZES, TESTS, POOLS
@@ -144,6 +157,7 @@ def build_quizzes(con):
                 for j, opt in enumerate(q["options"]):
                     assert j == q["answer"] or not same(rows, opt["rows"], q.get("ordered", False)), f"{tag}: option {j} is also right"
                 print(f"{tag} predict: verified")
+                q["tables"] = example_tables(con, q["setup"])  # shown with the question, so the data is never hidden
                 del q["setup"]
             elif q["type"] == "choice" and "proof" in q:
                 _, rows = run(con, q["proof"]["sql"])

@@ -735,7 +735,7 @@ TESTS = [
         "concept": "Cleaning text in layers",
         "review": "03",
         "title": "One clean label",
-        "prompt": "What does this return?",
+        "prompt": "The table holds one value: '  Billing-issue ' (two spaces before, one after). What does this return?",
         "code": "SELECT lower(trim(replace(v, '-issue', ''))) AS clean\nFROM t",
         "setup": "WITH t(v) AS (VALUES ('  Billing-issue '))",
         "options": [
@@ -932,7 +932,7 @@ TESTS = [
         "concept": "date_trunc keeps the start",
         "review": "B4",
         "title": "The last minute of July",
-        "prompt": "What does this return?",
+        "prompt": "The table holds one timestamp: July 31, 2026 at 11:59 PM. What does this return?",
         "code": "SELECT date_trunc('month', ts) AS month\nFROM t",
         "setup": "WITH t(ts) AS (VALUES (TIMESTAMP '2026-07-31 23:59:00'))",
         "options": [

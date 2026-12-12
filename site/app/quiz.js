@@ -20,6 +20,12 @@ function miniTable({ columns, rows }) {
     `<tbody>${rows.map((r) => `<tr>${r.map(cell).join("")}</tr>`).join("")}</tbody></table>`;
 }
 
+/** The small example tables a predict question runs on, so the data is never hidden. */
+function dataTables(x) {
+  if (!x.tables?.length) return "";
+  return `<div class="q-data">${x.tables.map((t) => `<div class="q-data-t"><span class="q-data-name">Table <code>${esc(t.name)}</code></span>${miniTable(t)}</div>`).join("")}</div>`;
+}
+
 export function createQuiz({ getProgress, save, onLeave, openCase, showEditor, onChange, getQuery, test: tests, discuss, session, practice, variants }) {
   let quiz = null;
   let qi = -1;          // -1 intro, questions.length = results
@@ -45,6 +51,9 @@ export function createQuiz({ getProgress, save, onLeave, openCase, showEditor, o
     return `<div class="dsp open" data-key="${esc(key)}">
       <div class="dsp-thread">${msgs}${t.busy ? '<div class="msg tutor thinking"><span></span><span></span><span></span><span class="sr">The tutor is thinking</span></div>' : ""}</div>
       ${t.flagged ? '<p class="dsp-flag">Flagged. Patricia will see this question on her review list. Your score stays as it is.</p>' : ""}
+      ${t.msgs.some((m) => m.role === "tutor") && !t.flagged ? (t.sent
+        ? '<p class="dsp-sent">Sent as feedback. Thanks, this goes straight to Patricia.</p>'
+        : '<button type="button" class="dsp-send">Send this chat as feedback</button>') : ""}
       ${t.error ? `<p class="dsp-err" role="alert">${esc(t.error)}</p>` : ""}
       <form class="dsp-form"><label class="sr" for="dsp-in-${esc(key)}">Your reasoning</label>
         <textarea id="dsp-in-${esc(key)}" rows="2" maxlength="1500" placeholder="${t.msgs.length ? "Reply to the tutor" : wrong ? "Why do you think your answer is right?" : "What would you like to understand?"}" ${t.busy ? "disabled" : ""}></textarea>
@@ -74,6 +83,20 @@ export function createQuiz({ getProgress, save, onLeave, openCase, showEditor, o
         talks.set(key, { ...(talks.get(key) || { msgs: [] }), open: true });
         const box = redraw(true);
         motion.rise([box], { y: 6, dur: 360 });
+      });
+      el.querySelector(".dsp-send")?.addEventListener("click", async (e) => {
+        const t = talks.get(key);
+        e.target.disabled = true;
+        const transcript = t.msgs.map((m) => `${m.role === "learner" ? "Learner" : "Tutor"}: ${m.text}`).join("\n\n");
+        try {
+          const res = await fetch("/api/feedback", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" },
+            body: JSON.stringify({ place: `Push-back: ${ctx.title || ctx.quizId}`, text: `${ctx.summary || ""}\n\n${transcript}`.trim() }) });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) throw new Error(data.error || "Couldn't send that. Try again.");
+          t.sent = true; t.error = "";
+        } catch (err) { t.error = err.message; }
+        const box = redraw(false);
+        if (box) motion.rise([box.querySelector(".dsp-sent")], { y: 4, dur: 320 });
       });
       const form = el.querySelector(".dsp-form");
       const input = form?.querySelector("textarea");
@@ -126,7 +149,7 @@ export function createQuiz({ getProgress, save, onLeave, openCase, showEditor, o
   function persist() {
     if (!quiz || quiz.review || qi < 0 || qi >= quiz.questions.length) return;
     session?.save({ id: quiz.id, kind: quiz.kind || "quiz", level: quiz.level, qi, answers,
-      ...(quiz.qids ? { qids: quiz.qids } : {}), ...(quiz.keys ? { keys: quiz.keys } : {}), at: new Date().toISOString() });
+      ...(quiz.qids ? { qids: quiz.qids } : {}), ...(quiz.keys ? { keys: quiz.keys } : {}), ...(quiz.gen ? { gen: quiz.gen } : {}), at: new Date().toISOString() });
   }
   const isPractice = () => quiz?.kind === "practice";
   /** Fixed quizzes (and sets written from them) can ask the tutor for a new set on the same ideas. */
@@ -189,7 +212,7 @@ export function createQuiz({ getProgress, save, onLeave, openCase, showEditor, o
         return `<button type="button" class="q-opt ${cls}" data-pick="${i}" ${a ? "disabled" : ""} aria-pressed="${picked === i}"><span class="letter">${LETTERS[i]}</span><span>${md(o)}</span></button>`;
       }).join("")}</div>`;
     } else if (x.type === "predict") {
-      body = `<pre class="q-code"><code>${esc(x.code)}</code></pre>
+      body = `${dataTables(x)}<pre class="q-code"><code>${esc(x.code)}</code></pre>
         <div class="q-options tables">${x.options.map((o, i) => {
           const cls = [picked === i ? "picked" : "", a && i === x.answer ? "answer" : "", a && picked === i && !a.correct ? "missed" : ""].join(" ");
           return `<button type="button" class="q-opt ${cls}" data-pick="${i}" ${a ? "disabled" : ""} aria-pressed="${picked === i}"><span class="letter">${LETTERS[i]}</span><div class="mini">${miniTable(o)}</div></button>`;
@@ -217,18 +240,23 @@ export function createQuiz({ getProgress, save, onLeave, openCase, showEditor, o
         <div class="tags"><span class="tag case">${esc(quiz.title)}</span><span class="tag">Question ${qi + 1} of ${quiz.questions.length}</span><span class="tag">${TYPE_LABEL[x.type]}</span></div>
         ${dots()}
       </div>
-      ${resumed ? `<p class="q-resumed">Picked up where you left off.${isTest() ? "" : ' <button type="button" class="review-link" id="q-restart">Start over</button>'}</p>` : ""}
+      ${resumed ? `<p class="q-resumed">Picked up where you left off. <button type="button" class="review-link" id="q-restart">${isTest() ? "Start a new version instead" : "Start over"}</button></p>` : ""}
+      ${quiz.note && qi === 0 && !a ? `<p class="q-resumed">${esc(quiz.note)}</p>` : ""}
       <h1>${esc(x.title)}</h1>
       <p class="prompt">${md(x.prompt)}</p>
       ${body}
       ${foot}`;
-    $("q-restart")?.addEventListener("click", () => { session?.clear(quiz.id); if (isPractice()) practice.again(quiz); else start(quiz); });
+    $("q-restart")?.addEventListener("click", () => {
+      session?.clear(quiz.id);
+      if (isTest()) tests.restart(quiz); else if (isPractice()) practice.again(quiz); else start(quiz);
+    });
 
     card.querySelectorAll("[data-pick]").forEach((b) => b.addEventListener("click", () => {
       picked = Number(b.dataset.pick); render();
     }));
     $("q-check")?.addEventListener("click", check);
-    mountTalks(card, () => ({ quizId: origin(qi).quizId, index: origin(qi).index, answer: answers[qi] }));
+    mountTalks(card, () => ({ quizId: origin(qi).quizId, index: origin(qi).index, answer: answers[qi],
+      title: `${quiz.title}, question ${qi + 1}: ${q().title}`, summary: answerSummary(q(), answers[qi]) }));
     $("q-next")?.addEventListener("click", () => { qi += 1; picked = null; resumed = false; if (qi >= quiz.questions.length) finishOnce(); else persist(); render(); });
     $("q-reveal")?.addEventListener("click", () => { answers[qi] = { correct: false, revealed: true }; afterAnswer(); render(); });
     showEditor(x.type === "fix", x, Boolean(a));
@@ -323,7 +351,7 @@ export function createQuiz({ getProgress, save, onLeave, openCase, showEditor, o
       <ul class="t-rules">
         <li><span>1</span>Hints and the tutor are off. You'll see whether each answer is right as you go.</li>
         <li><span>2</span>Once you start, this set of questions counts as a try, even if you leave partway.</li>
-        <li><span>3</span>${info.tries ? `This is try ${info.tries + 1}. You'll get questions you haven't seen yet where possible.` : "At the end you'll see what you missed, with links to the cases that teach it."}</li>
+        <li><span>3</span>${info.fresh ? "Every try gets new questions, written by the tutor and checked by running each answer against the data." : info.tries ? `This is try ${info.tries + 1}. You'll get questions you haven't seen yet where possible.` : "At the end you'll see what you missed, with links to the cases that teach it."}</li>
       </ul>
       <div class="q-actions"><button type="button" class="next-btn" id="q-start">${info.tries ? "Start a new version" : "Start test"}</button>
         <button type="button" class="ghost" id="q-back">Not yet</button></div>
@@ -332,7 +360,25 @@ export function createQuiz({ getProgress, save, onLeave, openCase, showEditor, o
           <span class="tr ${t.left ? "left" : t.passed ? "pass" : "fail"}">${t.left ? "Left partway" : `${t.score} of ${t.size}${t.passed ? " · Passed" : ""}`}</span>
           ${t.hasAnswers ? `<button type="button" class="review-link" data-try="${t.n - 1}">Review answers →</button>` : '<span class="tna">Answers not saved</span>'}</li>`).reverse().join("")}</ol>` : ""}`;
     card.querySelectorAll("[data-try]").forEach((b) => b.addEventListener("click", () => tests.openReview(quiz.id, Number(b.dataset.try))));
-    $("q-start").addEventListener("click", () => { tests.begin(quiz); qi = 0; persist(); save(); render(); });
+    $("q-start").addEventListener("click", async () => {
+      $("q-start").disabled = true;
+      if (info.fresh) {
+        card.innerHTML = `
+          <div class="tags"><span class="tag case test">Test</span><span class="tag lvl-${quiz.level}">${esc(info.levelName)}</span></div>
+          <h1>Writing a new version of the ${esc(quiz.title)}</h1>
+          <p class="prompt">New questions on the same ideas. Each answer gets checked by running it against the data before you see it. This usually takes 20 to 40 seconds.</p>
+          <ol class="gen-steps" aria-live="polite"><li class="now"><span></span>Writing ${n} new questions</li><li><span></span>Running every answer to check it</li><li><span></span>Swapping in a built-in question for any that fail</li></ol>`;
+        motion.rise(card.children, { y: 8, dur: 380, stagger: 60 });
+      }
+      const steps = [...card.querySelectorAll(".gen-steps li")];
+      const advance = (i) => steps.forEach((li, k) => { li.className = k < i ? "done" : k === i ? "now" : ""; });
+      const timers = info.fresh ? [setTimeout(() => advance(1), 9000), setTimeout(() => advance(2), 18000)] : [];
+      const res = await tests.begin(quiz);
+      timers.forEach(clearTimeout);
+      if (res?.questions) Object.assign(quiz, { questions: res.questions, origins: res.origins, gen: res.gen });
+      quiz.note = res?.note || null;
+      qi = 0; persist(); save(); render();
+    });
     $("q-back").addEventListener("click", () => onLeave());
   }
 
@@ -370,12 +416,20 @@ export function createQuiz({ getProgress, save, onLeave, openCase, showEditor, o
   }
 
   /* ---------- reviewing a past try ---------- */
-  function review(def, idx) {
-    quiz = { ...def, review: { idx } }; qi = -2; answers = []; picked = null; outcome = null; onlyMissed = false;
+  function review(def, idx, written = null) {
+    // written: the questions and origins of a try whose questions the tutor wrote
+    quiz = { ...def, review: { idx, ...(written || {}) } }; qi = -2; answers = []; picked = null; outcome = null; onlyMissed = false;
     render();
   }
 
   const LINE = (x, n) => `line ${n}`;
+  /** One line for feedback: what was picked and what the key says. */
+  function answerSummary(x, a) {
+    if (!a) return "Not answered yet.";
+    if (x.type === "fix") return a.correct ? "Fixed it correctly." : "Asked to see the fix.";
+    const name = (i) => (x.type === "spot" ? `line ${i}` : `option ${LETTERS[i]}`);
+    return `Picked ${name(a.picked)}; the answer key says ${name(x.answer)}.`;
+  }
   /** A question's place in its quiz file: tests draw from a pool, so use the pool index. */
   /** Where a question lives in quizzes.json: tests use pool indexes, fresh practice mixes several quizzes. */
   const origin = (i) => (quiz.origins ? quiz.origins[i] : { quizId: quiz.id, index: quiz.qids ? quiz.qids[i] : i });
@@ -402,7 +456,7 @@ export function createQuiz({ getProgress, save, onLeave, openCase, showEditor, o
       return `<div class="q-options">${x.options.map((o, i) => `<div class="q-opt rv ${mark(i === x.answer, p === i)}"><span class="letter">${LETTERS[i]}</span><span>${md(o)}</span>${chip(i === x.answer, p === i)}</div>`).join("")}</div>`;
     }
     if (x.type === "predict") {
-      return `<pre class="q-code"><code>${esc(x.code)}</code></pre><div class="q-options tables">${x.options.map((o, i) =>
+      return `${dataTables(x)}<pre class="q-code"><code>${esc(x.code)}</code></pre><div class="q-options tables">${x.options.map((o, i) =>
         `<div class="q-opt rv ${mark(i === x.answer, p === i)}"><span class="letter">${LETTERS[i]}</span><div class="mini">${miniTable(o)}</div>${chip(i === x.answer, p === i)}</div>`).join("")}</div>`;
     }
     return `<p class="rv-label">The broken query</p><pre class="q-code"><code>${esc(x.broken)}</code></pre>
@@ -412,7 +466,9 @@ export function createQuiz({ getProgress, save, onLeave, openCase, showEditor, o
 
   function renderReview(card) {
     const { def, attempt, n } = tests.attempt(quiz.id, quiz.review.idx);
-    const qs = attempt.qids.map((i) => def.questions[i]);
+    const qs = quiz.review.questions || attempt.qids.map((i) => def.questions[i]);
+    const origins = quiz.review.origins || attempt.qids.map((i) => ({ quizId: def.id, index: i }));
+    const keys = origins.map((o) => `${o.quizId}:${o.index}`);
     const ans = attempt.answers || [];
     const missed = qs.filter((_, i) => !ans[i]?.correct).length;
     const when = new Date(attempt.at).toLocaleDateString(undefined, { month: "short", day: "numeric" });
@@ -439,7 +495,7 @@ export function createQuiz({ getProgress, save, onLeave, openCase, showEditor, o
             ${reviewBody(x, a)}
             <p class="rv-verdict ${state}">${esc(verdict(x, a))}</p>
             <div class="q-feedback ${ok ? "right" : "wrong"}"><strong>Why.</strong> ${md(x.explain)}</div>
-            ${talkHTML(`${quiz.id}:${attempt.qids[i]}`, a)}
+            ${talkHTML(keys[i], a)}
             <button type="button" class="review-link" data-case="${x.review}">Practice this in case ${x.review} →</button>
           </div>
         </details>`;
@@ -457,8 +513,9 @@ export function createQuiz({ getProgress, save, onLeave, openCase, showEditor, o
     }));
     card.querySelectorAll(".review-link[data-case]").forEach((b) => b.addEventListener("click", () => openCase(b.dataset.case)));
     mountTalks(card, (key) => {
-      const idx = Number(key.split(":").pop());
-      return { quizId: quiz.id, index: idx, answer: ans[attempt.qids.indexOf(idx)] };
+      const at = keys.indexOf(key);
+      return { quizId: origins[at].quizId, index: origins[at].index, answer: ans[at], title: `${def.title}, question ${at + 1}: ${qs[at].title}`,
+        summary: answerSummary(qs[at], ans[at]) };
     });
     $("rv-test").addEventListener("click", () => tests.restart(quiz));
     $("q-back").addEventListener("click", () => onLeave());

@@ -115,7 +115,11 @@ def check(q, original):
         if q.get("answer") != hits[0]:
             # The explanation was written for the model's answer, so a mismatch means the question is wrong.
             raise ValueError(f"you marked option {q.get('answer')} as right, but the real result {rows[:6]} matches option {hits[0]}")
-        out.update({"code": code.strip(), "options": clean, "answer": hits[0], "_setup": setup})
+        tables = []
+        for name in re.findall(r"(\w+)\s*\([^)]*\)\s+AS\s*\(\s*VALUES", setup, re.I)[:4]:
+            tcols, trows = _exec(setup + f"\nSELECT * FROM {name}")
+            tables.append({"name": name, "columns": tcols, "rows": trows[:12]})
+        out.update({"code": code.strip(), "options": clean, "answer": hits[0], "tables": tables})
         if ordered:
             out["ordered"] = True
     elif t == "spot":
@@ -182,6 +186,65 @@ def _ask(base, items, notes=None):
     except ValueError:
         data = []
     return [d for d in data if isinstance(d, dict)]
+
+
+TESTS = {q["id"]: q for q in json.loads((ROOT / "cases" / "quizzes.json").read_text()) if q.get("kind") == "test"}
+
+
+def test_version(test_id, qids):
+    """A fresh version of a level test: one new, checked question per chosen pool question.
+    Any that fail the checks are replaced by the pool question itself, so a test always has its full count.
+    Returns the set, with "sources" saying which questions are new and which came from the pool."""
+    test = TESTS.get(str(test_id))
+    if not test:
+        raise tutor.TutorError("Unknown test.", 400)
+    try:
+        qids = [int(i) for i in qids][: test["size"]]
+    except (TypeError, ValueError):
+        raise tutor.TutorError("Unknown questions.", 400)
+    if len(qids) != test["size"] or any(not 0 <= i < len(test["questions"]) for i in qids):
+        raise tutor.TutorError("Unknown questions.", 400)
+    originals = [test["questions"][i] for i in qids]
+    try:
+        done = _write_and_check({"title": test["title"]}, originals)
+    except tutor.TutorError:
+        done = {}
+    questions, sources = [], []
+    for k, qid in enumerate(qids):
+        if k in done:
+            q = dict(done[k]); q.pop("_setup", None)
+            questions.append(q); sources.append({"new": True})
+        else:
+            questions.append(test["questions"][qid]); sources.append({"pool": qid})
+    return {"id": "gen-" + secrets.token_hex(5), "kind": "generated-test", "base": test["id"], "level": test["level"],
+            "title": test["title"], "questions": questions, "sources": sources, "new": len(done)}
+
+
+def _write_and_check(base, original_list):
+    """Ask for one new question per original, check each, send failures back once. Returns {index: question}."""
+    originals = list(enumerate(original_list))
+    done, notes, todo = {}, [], originals
+    for attempt in range(2):
+        got = _ask(base, todo, notes if attempt else None)
+        by_for = {}
+        for d in got:
+            try:
+                by_for[int(d.get("for")) - 1] = d
+            except (TypeError, ValueError):
+                pass
+        notes = []
+        for i, orig in todo:
+            d = by_for.get(i)
+            try:
+                if d is None:
+                    raise ValueError("it was missing")
+                done[i] = check(d, orig)
+            except ValueError as e:
+                notes.append(f"Question {i + 1} ({orig['concept']}): {e}.")
+        todo = [(i, q) for i, q in originals if i not in done]
+        if not todo:
+            break
+    return done
 
 
 def generate(quiz_id):

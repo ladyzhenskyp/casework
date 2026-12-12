@@ -25,7 +25,7 @@ MAX_TURNS = 6  # learner messages per question
 SYSTEM = """You are the tutor inside Casework, a SQL practice app (DuckDB). The learner just answered a quiz or test question and disagrees with the answer key. They are arguing their case.
 
 Take their argument seriously and judge it honestly:
-- Read the question exactly as written. If their reading is reasonable given the wording (the question is ambiguous or misleading, it hints at something it doesn't mean, or the answer key is wrong), say so plainly, say what made it unclear, and start your reply with the exact marker [unclear] and a space. Tell them the question has been flagged so Patricia can fix the wording. Never say their score changes.
+- Read the question exactly as the learner saw it (the prompt, the example tables and query shown, and the options). If it depends on something the learner couldn't see or had to guess, that counts as unclear. If their reading is reasonable given the wording (the question is ambiguous or misleading, it hints at something it doesn't mean, or the answer key is wrong), say so plainly, say what made it unclear, and start your reply with the exact marker [unclear] and a space. Tell them the question has been flagged so Patricia can fix the wording. Never say their score changes.
 - Otherwise, explain why the answer stands, in terms of their exact reasoning. Point to the words in the question or the line of SQL that settles it. If part of their thinking is right, say which part first.
 - If they keep arguing, don't just repeat yourself: try a different angle or a tiny example. You may change your mind if they make a good point.
 
@@ -62,6 +62,8 @@ def describe(quiz, q):
         lines.append("Options:\n" + "\n".join(f"{LETTERS[i]}. {o}" for i, o in enumerate(q["options"])))
         lines.append(f"Answer key: {LETTERS[q['answer']]}")
     elif q["type"] == "predict":
+        for t in q.get("tables") or []:
+            lines.append(f"Example table {t['name']} (shown to the learner):\n{_table(t)}")
         lines.append(f"Query:\n{q['code']}")
         lines.append("Options (result tables):\n" + "\n\n".join(f"{LETTERS[i]}.\n{_table(o)}" for i, o in enumerate(q["options"])))
         lines.append(f"Answer key: {LETTERS[q['answer']]}")

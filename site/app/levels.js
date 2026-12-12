@@ -44,10 +44,11 @@ export function createLevels({ levels, getProgress, getCases, getDrills, getTest
   }
 
   /** Called when a try starts: the version is spent from this moment. */
-  function begin(test, qids) {
+  function begin(test, qids, gen = null) {
     const s = testState(test.id);
     for (const i of qids) s.seen[i] = (s.seen[i] || 0) + 1;
-    s.attempts.push({ qids, score: null, at: new Date().toISOString() });
+    // gen: the id of the tutor-written set this try used (its questions live on the server)
+    s.attempts.push({ qids, score: null, at: new Date().toISOString(), ...(gen ? { gen } : {}) });
   }
 
   /** Called when a try ends. Returns the levels this pass opened. */
