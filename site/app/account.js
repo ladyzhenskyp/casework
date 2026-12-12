@@ -86,6 +86,7 @@ export function createAccount({ getProgress, setProgress, clearLocal, getPlace, 
           <p class="saved">Progress is saved to your account.</p>
           ${sync ? '<p class="sync-note" id="sync-note"></p>' : ""}
           ${sync || location.protocol !== "https:" ? "" : '<button type="button" class="pop-link" id="acct-connect">Connect a computer</button>'}
+          <button type="button" class="pop-link" id="acct-help">How Casework works</button>
           <button type="button" class="pop-link" id="acct-fb2">Send feedback</button>
           ${user.admin ? '<a href="/admin" class="pop-link">Beta admin page</a>' : ""}
           <button type="button" class="pop-link" id="acct-out">Sign out</button>
@@ -96,6 +97,7 @@ export function createAccount({ getProgress, setProgress, clearLocal, getPlace, 
     me.addEventListener("click", (e) => { e.stopPropagation(); pop.hidden = !pop.hidden; me.setAttribute("aria-expanded", String(!pop.hidden)); });
     document.addEventListener("click", (e) => { if (!pop.hidden && !pop.contains(e.target)) { pop.hidden = true; me.setAttribute("aria-expanded", "false"); } });
     $("acct-out").addEventListener("click", signOut);
+    $("acct-help").addEventListener("click", () => { pop.hidden = true; dispatchEvent(new Event("casework:welcome")); });
     $("acct-connect")?.addEventListener("click", () => { pop.hidden = true; connectComputer(); });
     renderSyncNote();
     $("acct-fb2").addEventListener("click", () => { pop.hidden = true; openFeedback(); });

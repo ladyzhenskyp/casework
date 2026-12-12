@@ -614,3 +614,21 @@ body.booting .shell,body.booting .topbar > :not(.logo){visibility:hidden}
 .sync-note{margin:0 0 4px;font-size:12px;color:var(--ok)}
 .sync-note.error{color:var(--wine)}
 .sync-lines{margin:0;background:var(--stage);color:#F3D9D4;border-radius:8px;padding:10px 12px;font:12px/1.6 var(--mono);white-space:pre-wrap;word-break:break-all;user-select:all}
+
+/* SQL Basics 101 row (optional warm-up, top of Foundations) */
+.case-btn.basics-btn{margin:0 0 4px}
+.case-btn.basics-btn .n{width:auto;min-width:18px;padding:0 4px;font:700 9.5px var(--mono)}
+.case-btn.basics-btn .qscore{font:600 10.5px var(--mono);color:var(--mocha);background:var(--cream);border-radius:4px;padding:1px 6px}
+.tag.lvl-basics{background:var(--cream)}
+
+/* welcome dialog: how Casework works */
+.dlg.welcome{width:min(500px,calc(100vw - 32px))}
+.welcome-steps{margin:2px 0 4px;padding:0;list-style:none;counter-reset:w;display:grid;gap:10px}
+.welcome-steps li{counter-increment:w;display:grid;grid-template-columns:24px 1fr;column-gap:10px;font-size:13.5px;line-height:1.45}
+.welcome-steps li::before{content:counter(w);grid-row:span 2;display:grid;place-items:center;width:22px;height:22px;border-radius:6px;background:var(--blush);color:var(--wine);font:700 11.5px var(--mono)}
+.welcome-steps strong{font-weight:600;color:var(--cocoa)}
+.welcome-steps span{color:var(--mocha)}
+.welcome-go{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;margin-top:4px}
+.welcome-go .ghost{border:1px solid var(--line);background:var(--white);color:var(--cocoa);border-radius:8px;padding:9px 14px;font:600 14px var(--sans);cursor:pointer}
+.welcome-go .ghost:hover{border-color:var(--wine);color:var(--wine)}
+@media (max-width:480px){.welcome-go{flex-direction:column-reverse}.welcome-go button{justify-content:center}}

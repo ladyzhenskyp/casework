@@ -46,7 +46,8 @@ let quiz = null; // quiz controller; quiz.active while a quiz or test is open
 let levels = null; // level tests and locks (levels.js)
 let tutorOn = false; // the server has a Claude key, so tests can get tutor-written versions
 let pendingUnlock = []; // levels a test just opened, animated on the next case-list draw
-const levelName = (lv) => LEVELS.find(([k]) => k === lv)?.[1] || lv;
+const BASICS = "basics"; // SQL Basics 101: an optional warm-up set, outside the levels (never locked, never counted)
+const levelName = (lv) => (lv === BASICS ? "SQL Basics 101" : LEVELS.find(([k]) => k === lv)?.[1] || lv);
 const TEST_SVG = '<svg viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M3 2.5h6v7.5H3zM4.6 5h2.8M4.6 7h2" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round"/></svg>';
 const SPARK_SVG = '<svg viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M6 1.5v3M6 7.5v3M1.5 6h3M7.5 6h3M3 3l1.2 1.2M7.8 7.8 9 9M9 3 7.8 4.2M4.2 7.8 3 9" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>';
 const LOCK_SVG = '<svg viewBox="0 0 12 12" fill="none" aria-hidden="true"><rect x="2.5" y="5.5" width="7" height="5" rx="1.2" stroke="currentColor" stroke-width="1.3"/><path d="M4 5.5V4a2 2 0 0 1 4 0v1.5" stroke="currentColor" stroke-width="1.3"/></svg>';
@@ -103,10 +104,19 @@ function renderNav() {
        <span class="n" aria-hidden="true">${s.passed ? CHECK : gate ? "!" : TEST_SVG}</span>
        <span class="t" title="${esc(t.title)}">Level test</span><span class="tstate">${label}</span></button>`;
   };
+  const basicsRow = () => {
+    const set = DRILL_SETS.find((d) => d.level === BASICS);
+    if (!set) return "";
+    const done = set.drills.filter((d) => caseState(d.id).status === "solved").length;
+    const here = (mode === "picker" && pickerLevel === BASICS) || (mode === "case" && isDrill(current) && current.level === BASICS);
+    return `<button class="case-btn quiz-btn drill-btn basics-btn" type="button" data-drills="${BASICS}" ${here ? 'aria-current="true"' : ""}>
+       <span class="n" aria-hidden="true">101</span>
+       <span class="t">SQL Basics 101</span><span class="qscore">${done ? `${done}/${set.drills.length}` : "Optional"}</span></button>`;
+  };
   nav.innerHTML = LEVELS.map(([lv, name]) => {
     const lock = levels.lockedBy(lv);
     const head = `<h2 class="lvl-head">${name}${levels.passed(lv) ? '<span class="lvl-badge">Passed</span>' : ""}${lock ? `<span class="lvl-lock" title="Pass the ${esc(lock.title)} to open ${name}">${LOCK_SVG}</span>` : ""}</h2>`;
-    return `<div class="lvl${lock ? " is-locked" : ""}" data-level="${lv}">` + head +
+    return `<div class="lvl${lock ? " is-locked" : ""}" data-level="${lv}">` + head + (lv === LEVELS[0][0] ? basicsRow() : "") +
       CASES.filter((c) => c.level === lv).map((c) =>
         `<button class="case-btn${lock ? " locked" : ""}" type="button" data-id="${c.id}" ${mode === "case" && current && c.id === current.id ? 'aria-current="true"' : ""} ${lock ? 'aria-disabled="true"' : ""}>
            <span class="n">${c.id}</span><span class="t">${esc(c.title)}</span>${lock ? "<span></span>" : statusIcon(c.id)}</button>`).join("") +
@@ -124,6 +134,7 @@ function renderNav() {
       .concat(practicePool(lv).length ? [`<option value="practice-${lv}"${lockedOpt(lv)}>${name} fresh practice${lockTxt}</option>`] : [])
       .concat(QUIZZES.filter((q) => q.level === lv).map((q) => `<option value="quiz-${q.id}"${lockedOpt(lv)}>${esc(q.title)}${lockTxt}</option>`))
       .concat(levels.testFor(lv) ? [`<option value="${levels.testFor(lv).id}"${lockedOpt(lv)}>${esc(levels.testFor(lv).title)}${levels.passed(lv) ? " (passed)" : lockTxt}</option>`] : []);
+    if (lv === LEVELS[0][0] && DRILL_SETS.some((d) => d.level === BASICS)) opts.unshift(`<option value="drills-${BASICS}">SQL Basics 101 (optional)</option>`);
     return `<optgroup label="${name}">${opts.join("")}</optgroup>`;
   }).join("") + (isDrill(current) ? `<option value="${current.id}">Drill: ${esc(current.title)}</option>` : "");
   if (inQuiz) sel.value = quiz.id.startsWith("test-") || quiz.id.startsWith("practice-") ? quiz.id : `quiz-${quiz.id}`;
@@ -262,12 +273,15 @@ function openDrills(level) {
   setMode("picker");
   pickerLevel = level;
   history.replaceState(null, "", `#drills-${level}`);
-  const name = LEVELS.find(([k]) => k === level)[1];
+  const name = levelName(level);
+  const basics = level === BASICS;
   const card = $("quiz-card");
   card.innerHTML = `
-    <div class="tags"><span class="tag case">Drills</span><span class="tag lvl-${level}">${name}</span></div>
-    <h1>${name} drills</h1>
-    <p class="prompt">Short exercises, one skill at a time. Click a drill to open it in the editor; each takes a few minutes and is checked right away. Do them in any order, and come back to repeat any of them.</p>
+    <div class="tags"><span class="tag case">${basics ? "Optional warm-up" : "Drills"}</span><span class="tag lvl-${level}">${basics ? "Before case 01" : name}</span></div>
+    <h1>${basics ? name : `${name} drills`}</h1>
+    <p class="prompt">${basics
+      ? "Rusty on SQL? Four tiny exercises on the basics every case uses. Each takes a minute or two and is checked right away. Skip it any time; it doesn't count toward your progress."
+      : "Short exercises, one skill at a time. Click a drill to open it in the editor; each takes a few minutes and is checked right away. Do them in any order, and come back to repeat any of them."}</p>
     <div class="drill-sets">${sets.map((set) => {
       const done = set.drills.filter((d) => caseState(d.id).status === "solved").length;
       return `<section class="drill-set">
@@ -279,7 +293,7 @@ function openDrills(level) {
           return `<li><button type="button" class="ds-row" data-drill="${d.id}">
           <span class="n">${i + 1}</span><span class="t">${esc(d.title)}</span>${tag}<span class="go" aria-hidden="true">Open →</span></button></li>`;
         }).join("")}</ol>
-        <button type="button" class="review-link" data-case="${set.review}">Review case ${set.review}</button>
+        <button type="button" class="review-link" data-case="${set.review}">${basics ? "Ready? Start case" : "Review case"} ${set.review}</button>
       </section>`;
     }).join("")}</div>`;
   card.querySelectorAll("[data-drill]").forEach((b) => b.addEventListener("click", () => openCase(b.dataset.drill)));
@@ -289,6 +303,49 @@ function openDrills(level) {
   if (booted) motion.switchIn();
 }
 
+/* ---------- welcome: how Casework works, shown once per account ---------- */
+function showWelcome() {
+  let dlg = $("welcome-dialog");
+  if (!dlg) {
+    dlg = document.createElement("dialog");
+    dlg.className = "dlg welcome"; dlg.id = "welcome-dialog";
+    dlg.setAttribute("aria-labelledby", "welcome-title");
+    document.body.append(dlg);
+  }
+  const steps = [
+    ["Read the brief", "Each case is a request from a support team, with rules and the columns to return."],
+    ["Look at the data", "The Tables tab on the right lists every table and column."],
+    ["Write a query and run it", "Press Run or Ctrl+Enter (Cmd+Enter on a Mac). Every run is checked against the answer key."],
+    ["Stuck? Ask for a hint", "Hints go one small step at a time and never write your finished query."],
+    ["Pass the level test", "Each level ends with a short test. Passing it opens the next level."],
+  ];
+  dlg.innerHTML = `<div class="dlg-body">
+    <button type="button" class="dlg-x" aria-label="Close">×</button>
+    <h2 id="welcome-title">Welcome to Casework</h2>
+    <p class="dlg-sub">Real support operations problems, solved with SQL. Here's how it works.</p>
+    <ol class="welcome-steps">${steps.map(([t, d]) => `<li><strong>${t}</strong><span>${d}</span></li>`).join("")}</ol>
+    <div class="welcome-go">
+      <button type="button" class="ghost" id="welcome-basics">Warm up with SQL Basics 101</button>
+      <button type="button" class="next-btn" id="welcome-start" autofocus>Start case 01</button>
+    </div>
+  </div>`;
+  const done = () => { if (!settings().welcomed) { settings().welcomed = true; saveProgress(); } };
+  dlg.addEventListener("close", done, { once: true });
+  dlg.querySelector(".dlg-x").addEventListener("click", () => dlg.close());
+  $("welcome-basics").addEventListener("click", () => { dlg.close(); openDrills(BASICS); });
+  $("welcome-start").addEventListener("click", () => { dlg.close(); if (quiz?.active || mode !== "case" || current?.id !== CASES[0].id) openCase(CASES[0].id); });
+  dlg.showModal();
+}
+/** Brand-new learners only: nothing started yet and the welcome not seen. */
+function maybeWelcome() {
+  if (settings().welcomed) return;
+  const touched = Object.values(progress.cases || {}).some((c) => c && c.status && c.status !== "new");
+  const tested = Object.values(progress.tests || {}).some((t) => t?.passed || t?.attempts?.length);
+  if (touched || tested) { settings().welcomed = true; return; }
+  showWelcome();
+}
+addEventListener("casework:welcome", () => showWelcome());
+
 /** What the "next" button after a match leads to. */
 function nextStep() {
   if (isDrill(current)) {
@@ -296,6 +353,7 @@ function nextStep() {
     const i = set.drills.findIndex((d) => d.id === current.id);
     return i < set.drills.length - 1
       ? { label: "Next drill", go: () => openCase(set.drills[i + 1].id) }
+      : current.level === BASICS ? { label: "Start case 01", go: () => openCase(CASES[0].id) }
       : { label: "Back to drills", go: () => openDrills(current.level) };
   }
   const i = CASES.indexOf(current);
@@ -483,7 +541,7 @@ function openCase(id) {
   current = item;
   progress.last = current.id; saveProgress();
   history.replaceState(null, "", isDrill(current) ? `#drill-${current.id}` : `#case-${current.id}`);
-  const lvl = LEVELS.find(([k]) => k === current.level)[1];
+  const lvl = levelName(current.level);
   const set = isDrill(current) ? DRILL_SETS.find((d) => d.id === current.set) : null;
   $("case-tags").innerHTML = (set
     ? `<span class="tag case">Drill</span><span class="tag lvl-${current.level}">${esc(set.title)}</span>`
@@ -936,7 +994,7 @@ async function main() {
     onSynced: () => { renderNav(); tutor?.render(); },
     getPlace: () => mode === "quiz" ? ([...QUIZZES, ...TESTS, ...genSets()].find((q) => q.id === quiz.id)?.title || (quiz.id?.startsWith("practice-") ? `${levelName(quiz.id.slice(9))} practice` : "A quiz"))
       : mode === "locked" ? "A locked level"
-      : mode === "picker" ? `${LEVELS.find(([k]) => k === pickerLevel)?.[1] || ""} drills`
+      : mode === "picker" ? (pickerLevel === BASICS ? levelName(BASICS) : `${levelName(pickerLevel)} drills`)
       : current ? `${isDrill(current) ? "Drill" : `Case ${current.id}`}: ${current.title}` : "The workspace",
   });
   await account.start();
@@ -1036,6 +1094,7 @@ async function main() {
   document.body.classList.remove("booting"); // reveal, then play the entrance in the same frame
   motion.entrance();
   booted = true;
+  if (account.user) setTimeout(maybeWelcome, 700); // after the entrance settles
   try {
     conn = await dbReady;
     view.dispatch({ effects: sqlConf.reconfigure(sqlExtension()) });

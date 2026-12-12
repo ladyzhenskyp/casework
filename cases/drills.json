@@ -1,5 +1,586 @@
 [
  {
+  "id": "basics",
+  "level": "basics",
+  "title": "SQL Basics 101",
+  "review": "01",
+  "intro": "An optional warm-up with the four building blocks every case uses. FROM picks the table, SELECT picks the columns, WHERE keeps only the rows you want, and ORDER BY sorts them.",
+  "drills": [
+   {
+    "id": "basics1",
+    "kind": "drill",
+    "set": "basics",
+    "level": "basics",
+    "title": "Meet the team",
+    "prompt": "Show everything in the agents table: every column and every row.",
+    "rules": [
+     "SELECT * means every column.",
+     "FROM names the table to read."
+    ],
+    "returns": [
+     "agent_id",
+     "agent_name",
+     "team",
+     "deactivated_at"
+    ],
+    "ordered": false,
+    "tables": [
+     "agents"
+    ],
+    "skills": [
+     "SELECT *",
+     "FROM"
+    ],
+    "expected": {
+     "columns": [
+      "agent_id",
+      "agent_name",
+      "team",
+      "deactivated_at"
+     ],
+     "rows": [
+      [
+       201,
+       "Ava Alvarez",
+       "Tier 1",
+       null
+      ],
+      [
+       202,
+       "Ben Brooks",
+       "Tier 1",
+       null
+      ],
+      [
+       203,
+       "Chloe Chen",
+       "Tier 1",
+       null
+      ],
+      [
+       204,
+       "Diego Dubois",
+       "Tier 1",
+       null
+      ],
+      [
+       205,
+       "Elena Ellis",
+       "Tier 1",
+       "2026-06-15 17:00:00"
+      ],
+      [
+       206,
+       "Farah Foster",
+       "Tier 1",
+       null
+      ],
+      [
+       207,
+       "Gabe Garcia",
+       "Tier 1",
+       null
+      ],
+      [
+       208,
+       "Hana Hughes",
+       "Tier 1",
+       null
+      ],
+      [
+       209,
+       "Isaac Ibrahim",
+       "Tier 1",
+       null
+      ],
+      [
+       210,
+       "Jada Jensen",
+       "Tier 1",
+       null
+      ],
+      [
+       211,
+       "Kai Kim",
+       "Tier 1",
+       "2026-07-31 17:00:00"
+      ],
+      [
+       212,
+       "Lena Lopez",
+       "Tier 1",
+       null
+      ],
+      [
+       213,
+       "Marco Morgan",
+       "Tier 1",
+       null
+      ],
+      [
+       214,
+       "Nia Nakamura",
+       "Tier 2",
+       null
+      ],
+      [
+       215,
+       "Omar Okafor",
+       "Tier 2",
+       null
+      ],
+      [
+       216,
+       "Priya Patel",
+       "Tier 2",
+       "2026-08-21 17:00:00"
+      ],
+      [
+       217,
+       "Quinn Quinn",
+       "Tier 2",
+       null
+      ],
+      [
+       218,
+       "Rosa Rossi",
+       "Tier 2",
+       null
+      ],
+      [
+       219,
+       "Sam Singh",
+       "Tier 2",
+       null
+      ],
+      [
+       220,
+       "Tara Turner",
+       "Tier 2",
+       null
+      ],
+      [
+       221,
+       "Uma Usman",
+       "Enterprise",
+       null
+      ],
+      [
+       222,
+       "Victor Vega",
+       "Enterprise",
+       null
+      ],
+      [
+       223,
+       "Wes Walsh",
+       "Enterprise",
+       null
+      ],
+      [
+       224,
+       "Ximena Young",
+       "Enterprise",
+       null
+      ]
+     ]
+    }
+   },
+   {
+    "id": "basics2",
+    "kind": "drill",
+    "set": "basics",
+    "level": "basics",
+    "title": "Just two columns",
+    "prompt": "List each agent's name and team, and nothing else.",
+    "rules": [
+     "List the columns you want after SELECT, separated by commas."
+    ],
+    "returns": [
+     "agent_name",
+     "team"
+    ],
+    "ordered": false,
+    "tables": [
+     "agents"
+    ],
+    "skills": [
+     "SELECT columns"
+    ],
+    "expected": {
+     "columns": [
+      "agent_name",
+      "team"
+     ],
+     "rows": [
+      [
+       "Ava Alvarez",
+       "Tier 1"
+      ],
+      [
+       "Ben Brooks",
+       "Tier 1"
+      ],
+      [
+       "Chloe Chen",
+       "Tier 1"
+      ],
+      [
+       "Diego Dubois",
+       "Tier 1"
+      ],
+      [
+       "Elena Ellis",
+       "Tier 1"
+      ],
+      [
+       "Farah Foster",
+       "Tier 1"
+      ],
+      [
+       "Gabe Garcia",
+       "Tier 1"
+      ],
+      [
+       "Hana Hughes",
+       "Tier 1"
+      ],
+      [
+       "Isaac Ibrahim",
+       "Tier 1"
+      ],
+      [
+       "Jada Jensen",
+       "Tier 1"
+      ],
+      [
+       "Kai Kim",
+       "Tier 1"
+      ],
+      [
+       "Lena Lopez",
+       "Tier 1"
+      ],
+      [
+       "Marco Morgan",
+       "Tier 1"
+      ],
+      [
+       "Nia Nakamura",
+       "Tier 2"
+      ],
+      [
+       "Omar Okafor",
+       "Tier 2"
+      ],
+      [
+       "Priya Patel",
+       "Tier 2"
+      ],
+      [
+       "Quinn Quinn",
+       "Tier 2"
+      ],
+      [
+       "Rosa Rossi",
+       "Tier 2"
+      ],
+      [
+       "Sam Singh",
+       "Tier 2"
+      ],
+      [
+       "Tara Turner",
+       "Tier 2"
+      ],
+      [
+       "Uma Usman",
+       "Enterprise"
+      ],
+      [
+       "Victor Vega",
+       "Enterprise"
+      ],
+      [
+       "Wes Walsh",
+       "Enterprise"
+      ],
+      [
+       "Ximena Young",
+       "Enterprise"
+      ]
+     ]
+    }
+   },
+   {
+    "id": "basics3",
+    "kind": "drill",
+    "set": "basics",
+    "level": "basics",
+    "title": "Only Tier 2",
+    "prompt": "List the names of the agents on the Tier 2 team.",
+    "rules": [
+     "Text goes in single quotes and must match the data exactly, capital letters included: 'Tier 2'."
+    ],
+    "returns": [
+     "agent_name"
+    ],
+    "ordered": false,
+    "tables": [
+     "agents"
+    ],
+    "skills": [
+     "WHERE",
+     "quotes"
+    ],
+    "expected": {
+     "columns": [
+      "agent_name"
+     ],
+     "rows": [
+      [
+       "Nia Nakamura"
+      ],
+      [
+       "Omar Okafor"
+      ],
+      [
+       "Priya Patel"
+      ],
+      [
+       "Quinn Quinn"
+      ],
+      [
+       "Rosa Rossi"
+      ],
+      [
+       "Sam Singh"
+      ],
+      [
+       "Tara Turner"
+      ]
+     ]
+    }
+   },
+   {
+    "id": "basics4",
+    "kind": "drill",
+    "set": "basics",
+    "level": "basics",
+    "title": "Enterprise customers, A to Z",
+    "prompt": "List the company names of every enterprise customer, in alphabetical order.",
+    "rules": [
+     "The plan is in plan_tier, and enterprise is written 'enterprise'.",
+     "A to Z is ORDER BY with no DESC."
+    ],
+    "returns": [
+     "company_name"
+    ],
+    "ordered": true,
+    "tables": [
+     "customers"
+    ],
+    "skills": [
+     "WHERE",
+     "ORDER BY"
+    ],
+    "expected": {
+     "columns": [
+      "company_name"
+     ],
+     "rows": [
+      [
+       "Bluebird Academy"
+      ],
+      [
+       "Bluebird Barbers"
+      ],
+      [
+       "Bluebird Consulting"
+      ],
+      [
+       "Bluebird Counseling"
+      ],
+      [
+       "Bluebird Dental"
+      ],
+      [
+       "Bright Pet Care"
+      ],
+      [
+       "Bright Studios"
+      ],
+      [
+       "Bright Wellness"
+      ],
+      [
+       "Cedar Law Group"
+      ],
+      [
+       "Clover Consulting"
+      ],
+      [
+       "Driftwood Fitness"
+      ],
+      [
+       "Evergreen Academy"
+      ],
+      [
+       "Evergreen Counseling"
+      ],
+      [
+       "Evergreen Law Group"
+      ],
+      [
+       "Evergreen Pet Care"
+      ],
+      [
+       "Evergreen Salon"
+      ],
+      [
+       "Fernwood Spa"
+      ],
+      [
+       "Fernwood Veterinary"
+      ],
+      [
+       "Foxglove Physio"
+      ],
+      [
+       "Foxglove Veterinary"
+      ],
+      [
+       "Foxglove Wellness"
+      ],
+      [
+       "Golden Barbers"
+      ],
+      [
+       "Golden Counseling"
+      ],
+      [
+       "Golden Fitness"
+      ],
+      [
+       "Granite Fitness"
+      ],
+      [
+       "Harbor Fitness"
+      ],
+      [
+       "Harbor Tutoring"
+      ],
+      [
+       "Hearth Clinic"
+      ],
+      [
+       "Hearth Wellness"
+      ],
+      [
+       "Ironwood Auto Care"
+      ],
+      [
+       "Juniper Salon"
+      ],
+      [
+       "Juniper Wellness"
+      ],
+      [
+       "Kestrel Pet Care"
+      ],
+      [
+       "Kestrel Tutoring"
+      ],
+      [
+       "Kestrel Veterinary"
+      ],
+      [
+       "Lantern Clinic"
+      ],
+      [
+       "Lantern Fitness"
+      ],
+      [
+       "Larkspur Dental"
+      ],
+      [
+       "Larkspur Veterinary"
+      ],
+      [
+       "Maple Counseling"
+      ],
+      [
+       "Meadow Auto Care"
+      ],
+      [
+       "Meadow Law Group"
+      ],
+      [
+       "Meadow Pet Care"
+      ],
+      [
+       "Meadow Spa"
+      ],
+      [
+       "Oakline Consulting"
+      ],
+      [
+       "Pebble Spa"
+      ],
+      [
+       "Pioneer Academy"
+      ],
+      [
+       "Quarry Academy"
+      ],
+      [
+       "Quarry Chiropractic"
+      ],
+      [
+       "Quarry Veterinary"
+      ],
+      [
+       "Riverbend Chiropractic"
+      ],
+      [
+       "Rosewood Studios"
+      ],
+      [
+       "Silverline Law Group"
+      ],
+      [
+       "Silverline Salon"
+      ],
+      [
+       "Silverline Yoga"
+      ],
+      [
+       "Summit Fitness"
+      ],
+      [
+       "Thistle Studios"
+      ],
+      [
+       "Upland Optometry"
+      ],
+      [
+       "Upland Tutoring"
+      ],
+      [
+       "Vista Academy"
+      ],
+      [
+       "Vista Physio"
+      ],
+      [
+       "Vista Wellness"
+      ]
+     ]
+    }
+   }
+  ]
+ },
+ {
   "id": "andor",
   "level": "foundations",
   "title": "AND, OR and IN",
@@ -5809,4 +6390,4 @@
    }
   ]
  }
-]
+]

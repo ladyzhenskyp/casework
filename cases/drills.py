@@ -8,9 +8,51 @@ different answer, so the checker always catches that mistake.
 
 The Foundations drills come from Patricia's sticking points on cases 01 to 04
 (Oct 2026): AND/OR, writing dates, nesting text functions, and joins.
+
+SQL Basics 101 (Dec 2026) is an optional warm-up before case 01 for people
+whose SQL is rusty. Its level is "basics": it never locks, never counts toward
+the Foundations drills, and doesn't affect which levels are open.
 """
 
 DRILL_SETS = [
+  {
+    "id": "basics", "level": "basics", "title": "SQL Basics 101", "review": "01",
+    "intro": "An optional warm-up with the four building blocks every case uses. FROM picks the table, SELECT picks the columns, WHERE keeps only the rows you want, and ORDER BY sorts them.",
+    "drills": [
+      {
+        "title": "Meet the team",
+        "prompt": "Show everything in the agents table: every column and every row.",
+        "rules": ["SELECT * means every column.", "FROM names the table to read."],
+        "returns": ["agent_id", "agent_name", "team", "deactivated_at"], "ordered": False, "tables": ["agents"], "skills": ["SELECT *", "FROM"],
+        "solution": "SELECT * FROM agents",
+        "naive": "SELECT agent_name FROM agents",
+      },
+      {
+        "title": "Just two columns",
+        "prompt": "List each agent's name and team, and nothing else.",
+        "rules": ["List the columns you want after SELECT, separated by commas."],
+        "returns": ["agent_name", "team"], "ordered": False, "tables": ["agents"], "skills": ["SELECT columns"],
+        "solution": "SELECT agent_name, team FROM agents",
+        "naive": "SELECT * FROM agents",
+      },
+      {
+        "title": "Only Tier 2",
+        "prompt": "List the names of the agents on the Tier 2 team.",
+        "rules": ["Text goes in single quotes and must match the data exactly, capital letters included: 'Tier 2'."],
+        "returns": ["agent_name"], "ordered": False, "tables": ["agents"], "skills": ["WHERE", "quotes"],
+        "solution": "SELECT agent_name FROM agents WHERE team = 'Tier 2'",
+        "naive": "SELECT agent_name FROM agents WHERE team = 'tier 2'",
+      },
+      {
+        "title": "Enterprise customers, A to Z",
+        "prompt": "List the company names of every enterprise customer, in alphabetical order.",
+        "rules": ["The plan is in plan_tier, and enterprise is written 'enterprise'.", "A to Z is ORDER BY with no DESC."],
+        "returns": ["company_name"], "ordered": True, "tables": ["customers"], "skills": ["WHERE", "ORDER BY"],
+        "solution": "SELECT company_name FROM customers WHERE plan_tier = 'enterprise' ORDER BY company_name",
+        "naive": "SELECT company_name FROM customers WHERE plan_tier = 'enterprise' ORDER BY company_name DESC",
+      },
+    ],
+  },
   {
     "id": "andor", "level": "foundations", "title": "AND, OR and IN", "review": "01",
     "intro": "Combining conditions. SQL handles AND before OR, so mixing them without parentheses changes the meaning. IN is the safe way to say \"any of these values\".",
