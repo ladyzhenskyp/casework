@@ -89,3 +89,22 @@ Local accounts are saved in `data/casework.db`, which git ignores.
 
 Open `/admin`, type their email and a new temporary password, press **Reset**, and
 send it to them. It signs them out everywhere; their progress is kept.
+
+## Keeping progress the same on your Mac and your PC
+
+Your Railway site is the meeting point. Each computer's own copy of Casework sends
+its progress there and picks up the other computer's work.
+
+1. Push your latest code so Railway has the sync feature.
+2. Open your Railway site, sign in, open the account menu and choose
+   **Connect a computer**. Copy the two lines it shows. The key is shown once.
+3. Paste the two lines into the `.env` file in that computer's casework folder.
+4. Restart Casework on that computer and sign in with your usual email.
+5. Repeat steps 2 to 4 on the other computer (each computer gets its own key).
+
+Progress syncs when the page opens, about a second after each change, when you come
+back to the window, and once a minute. The account menu shows when it last synced.
+Nothing is ever lost in a merge: the furthest state of every case, quiz and test wins.
+
+Admin accounts (CASEWORK_ADMIN_EMAILS) have no daily tutor limit on the site; their
+replies are still counted on the admin page.

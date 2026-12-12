@@ -35,8 +35,8 @@ Keep it short: 3 to 6 sentences, plain English, warm and direct. Use `inline cod
 def _question(quiz_id, index, user_id=None):
     quiz = QUIZZES.get(str(quiz_id))
     if not quiz and str(quiz_id).startswith("gen-") and user_id is not None:
-        from server import accounts
-        quiz = accounts.get_generated(str(quiz_id), user_id)  # a set the tutor wrote for this learner
+        from server import sync
+        quiz = sync.generated_for(str(quiz_id), user_id)  # a set the tutor wrote for this learner (here or on the synced site)
     if not quiz:
         raise tutor.TutorError("Unknown quiz.", 400)
     try:

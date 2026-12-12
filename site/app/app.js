@@ -932,6 +932,8 @@ async function main() {
       try { localStorage.setItem(STORE_KEY, JSON.stringify(progress)); } catch { /* keep in memory */ }
     },
     clearLocal: () => { try { localStorage.removeItem(STORE_KEY); } catch { /* nothing saved */ } },
+    sync: Boolean(config.sync),
+    onSynced: () => { renderNav(); tutor?.render(); },
     getPlace: () => mode === "quiz" ? ([...QUIZZES, ...TESTS, ...genSets()].find((q) => q.id === quiz.id)?.title || (quiz.id?.startsWith("practice-") ? `${levelName(quiz.id.slice(9))} practice` : "A quiz"))
       : mode === "locked" ? "A locked level"
       : mode === "picker" ? `${LEVELS.find(([k]) => k === pickerLevel)?.[1] || ""} drills`

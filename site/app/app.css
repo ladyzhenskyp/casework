@@ -609,3 +609,8 @@ body.booting .shell,body.booting .topbar > :not(.logo){visibility:hidden}
 .dsp-send{justify-self:start;border:0;background:transparent;color:var(--wine);font:600 13px var(--sans);padding:2px 0;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
 .dsp-send:disabled{opacity:.5;cursor:default}
 .dsp-sent{margin:0;font-size:13px;font-weight:600;color:var(--ok);background:var(--ok-bg);border-radius:8px;padding:8px 10px}
+
+/* syncing between computers */
+.sync-note{margin:0 0 4px;font-size:12px;color:var(--ok)}
+.sync-note.error{color:var(--wine)}
+.sync-lines{margin:0;background:var(--stage);color:#F3D9D4;border-radius:8px;padding:10px 12px;font:12px/1.6 var(--mono);white-space:pre-wrap;word-break:break-all;user-select:all}

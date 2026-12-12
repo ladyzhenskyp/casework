@@ -56,14 +56,17 @@ export function mergeProgress(local, server) {
     const o = (out.practiceSeen[lv] ||= {});
     for (const [k, n] of Object.entries(seen)) o[k] = Math.max(o[k] || 0, n);
   }
+  out.checkins = { ...(local.checkins || {}), ...(server.checkins || {}) };
   out.settings = { ...(local.settings || {}), ...(server.settings || {}) };
   out.last = local.last || server.last || null;
   return out;
 }
 
-export function createAccount({ getProgress, setProgress, clearLocal, getPlace, onChange }) {
+export function createAccount({ getProgress, setProgress, clearLocal, getPlace, onChange, sync = false, onSynced }) {
   let user = null;
   let saveTimer = null;
+  // Sync: this computer's copy talks to your Casework site (server/sync.py) so progress matches everywhere.
+  let syncing = null, lastSync = null, syncError = null;
 
   function renderButton() {
     const box = $("acct");
@@ -81,6 +84,8 @@ export function createAccount({ getProgress, setProgress, clearLocal, getPlace, 
         <div class="acct-pop" id="acct-pop" hidden>
           <p class="who">${esc(user.email)}</p>
           <p class="saved">Progress is saved to your account.</p>
+          ${sync ? '<p class="sync-note" id="sync-note"></p>' : ""}
+          ${sync || location.protocol !== "https:" ? "" : '<button type="button" class="pop-link" id="acct-connect">Connect a computer</button>'}
           <button type="button" class="pop-link" id="acct-fb2">Send feedback</button>
           ${user.admin ? '<a href="/admin" class="pop-link">Beta admin page</a>' : ""}
           <button type="button" class="pop-link" id="acct-out">Sign out</button>
@@ -91,6 +96,8 @@ export function createAccount({ getProgress, setProgress, clearLocal, getPlace, 
     me.addEventListener("click", (e) => { e.stopPropagation(); pop.hidden = !pop.hidden; me.setAttribute("aria-expanded", String(!pop.hidden)); });
     document.addEventListener("click", (e) => { if (!pop.hidden && !pop.contains(e.target)) { pop.hidden = true; me.setAttribute("aria-expanded", "false"); } });
     $("acct-out").addEventListener("click", signOut);
+    $("acct-connect")?.addEventListener("click", () => { pop.hidden = true; connectComputer(); });
+    renderSyncNote();
     $("acct-fb2").addEventListener("click", () => { pop.hidden = true; openFeedback(); });
   }
 
@@ -175,6 +182,70 @@ export function createAccount({ getProgress, setProgress, clearLocal, getPlace, 
   async function flush() {
     clearTimeout(saveTimer); saveTimer = null;
     if (user) await api("/api/progress", "PUT", { progress: getProgress() });
+    syncNow();
+  }
+
+  /* ---------- syncing with your Casework site ---------- */
+  /** Pull the site's copy, merge (furthest state of everything wins), keep it here, and send the result back. */
+  function syncNow() {
+    if (!sync || !user) return Promise.resolve();
+    if (syncing) return syncing;
+    syncing = (async () => {
+      try {
+        const { progress: remote } = await api("/api/sync/pull");
+        const before = JSON.stringify(getProgress());
+        const merged = mergeProgress(getProgress(), remote);
+        setProgress(merged);
+        if (!remote || JSON.stringify(merged) !== JSON.stringify(remote)) await api("/api/sync/push", "PUT", { progress: merged });
+        if (JSON.stringify(merged) !== before) { await api("/api/progress", "PUT", { progress: merged }); onSynced?.(); }
+        lastSync = new Date(); syncError = null;
+      } catch (e) {
+        syncError = e.message;
+      } finally {
+        syncing = null;
+        renderSyncNote();
+      }
+    })();
+    return syncing;
+  }
+  function renderSyncNote() {
+    const n = $("sync-note");
+    if (!n) return;
+    n.classList.toggle("error", Boolean(syncError));
+    n.textContent = syncError ? `Sync paused: ${syncError}`
+      : lastSync ? `Synced with your Casework site at ${lastSync.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}.`
+      : "Syncing with your Casework site...";
+  }
+  setInterval(() => { if (document.visibilityState === "visible") syncNow(); }, 60000); // pick up the other computer's work
+  addEventListener("focus", () => syncNow());
+
+  /** On the site: make a sync key for one computer and show it once, with the two .env lines. */
+  async function connectComputer() {
+    let dlg = $("sync-dialog");
+    if (!dlg) {
+      dlg = document.createElement("dialog");
+      dlg.className = "dlg"; dlg.id = "sync-dialog";
+      document.body.append(dlg);
+    }
+    dlg.innerHTML = '<div class="dlg-body"><button type="button" class="dlg-x" aria-label="Close">×</button><h2>Connect a computer</h2><p class="dlg-sub">Making a key...</p></div>';
+    dlg.querySelector(".dlg-x").addEventListener("click", () => dlg.close());
+    dlg.showModal();
+    try {
+      const { key, url } = await api("/api/sync/key", "POST", { label: "computer" });
+      const lines = `CASEWORK_SYNC_URL=${url}\nCASEWORK_SYNC_KEY=${key}`;
+      dlg.querySelector(".dlg-body").innerHTML = `<button type="button" class="dlg-x" aria-label="Close">×</button>
+        <h2>Connect a computer</h2>
+        <p class="dlg-sub">Add these two lines to the <code>.env</code> file in that computer's casework folder, then restart Casework there. Its progress will merge with this account and stay in step from then on.</p>
+        <pre class="sync-lines">${esc(lines)}</pre>
+        <button type="button" class="next-btn dlg-go" id="sync-copy">Copy</button>
+        <p class="dlg-privacy">This key is shown only once. Treat it like a password: it lets that computer read and save your progress.</p>`;
+      dlg.querySelector(".dlg-x").addEventListener("click", () => dlg.close());
+      $("sync-copy").addEventListener("click", async () => {
+        try { await navigator.clipboard.writeText(lines); $("sync-copy").textContent = "Copied"; } catch { $("sync-copy").textContent = "Select and copy the lines above"; }
+      });
+    } catch (e) {
+      dlg.querySelector(".dlg-sub").textContent = e.message;
+    }
   }
   function queueSave() {
     if (!user) return;
@@ -197,6 +268,8 @@ export function createAccount({ getProgress, setProgress, clearLocal, getPlace, 
         const merged = mergeProgress(getProgress(), data.progress);
         setProgress(merged);
         if (JSON.stringify(merged) !== JSON.stringify(data.progress)) queueSave();
+        // Bring in the other computer's work before drawing, but never hold the page up for long.
+        if (sync) await Promise.race([syncNow(), new Promise((r) => setTimeout(r, 4000))]);
       }
     } catch { /* offline or server without accounts: work as a guest */ }
     renderButton();

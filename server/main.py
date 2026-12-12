@@ -24,6 +24,7 @@ from server import tutor  # loads .env first
 from server import accounts
 from server import dispute
 from server import variants
+from server import sync
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -69,7 +70,8 @@ def level_locks() -> bool:
 
 @app.get("/api/config")
 def config():
-    return {"loginRequired": login_required(), "levelLocks": level_locks(), "tutor": bool(tutor.os.environ.get("ANTHROPIC_API_KEY"))}
+    return {"loginRequired": login_required(), "levelLocks": level_locks(), "tutor": bool(tutor.os.environ.get("ANTHROPIC_API_KEY")),
+            "sync": sync.enabled()}
 
 
 @app.get("/api/health")
@@ -199,11 +201,22 @@ def checkin(payload: dict, request: Request):
 
 
 # ---------------------------------------------------------------- tutor
+def take_reply(user, who):
+    """Count one tutor reply. Admins (CASEWORK_ADMIN_EMAILS) have no daily limit; their use is still counted."""
+    if user and user.get("admin"):
+        return accounts.usage_take(who, None, None)
+    return tutor.LIMITS.take(who)
+
+
+def replies_left(user, who):
+    return None if user and user.get("admin") else tutor.LIMITS.remaining(who)
+
+
 @app.get("/api/tutor")
 def tutor_status(request: Request):
     user = current_user(request)
     who = f"user:{user['id']}" if user else visitor(request)
-    return {"remaining": tutor.LIMITS.remaining(who), "sample": not tutor.os.environ.get("ANTHROPIC_API_KEY"),
+    return {"remaining": replies_left(user, who), "sample": not tutor.os.environ.get("ANTHROPIC_API_KEY"),
             "signedIn": bool(user)}
 
 
@@ -218,7 +231,7 @@ def variants_set(payload: dict, request: Request):
     who = f"user:{user['id']}"
     if not tutor.os.environ.get("ANTHROPIC_API_KEY"):
         return refuse("New question sets need the tutor, which isn't connected to Claude on this server.", 503)
-    blocked = tutor.LIMITS.take(who)
+    blocked = take_reply(user, who)
     if blocked:
         return JSONResponse({"error": "The tutor has used up today's replies. They reset at midnight UTC."}, status_code=429)
     try:
@@ -227,7 +240,8 @@ def variants_set(payload: dict, request: Request):
         tutor.LIMITS.refund(who)
         return JSONResponse({"error": str(e)}, status_code=e.status)
     accounts.save_generated(data["id"], user["id"], data["base"], data)
-    return {"set": data, "remaining": tutor.LIMITS.remaining(who)}
+    sync.push_generated_later(data)
+    return {"set": data, "remaining": replies_left(user, who)}
 
 
 @app.post("/api/test-version")
@@ -240,7 +254,7 @@ def test_version(payload: dict, request: Request):
     if not user or not tutor.os.environ.get("ANTHROPIC_API_KEY"):
         return {"set": None}
     who = f"user:{user['id']}"
-    if tutor.LIMITS.take(who):
+    if take_reply(user, who):
         return {"set": None, "note": "The tutor has used up today's replies, so this try uses the built-in questions."}
     try:
         data = variants.test_version(payload.get("test_id"), payload.get("qids") or [])
@@ -251,6 +265,7 @@ def test_version(payload: dict, request: Request):
         tutor.LIMITS.refund(who)
         return {"set": None, "note": "The tutor couldn't write new questions that passed the checks, so this try uses the built-in questions."}
     accounts.save_generated(data["id"], user["id"], data["base"], data)
+    sync.push_generated_later(data)
     return {"set": data}
 
 
@@ -258,10 +273,101 @@ def test_version(payload: dict, request: Request):
 def generated_set(set_id: str, request: Request):
     """A tutor-written set, for reviewing or resuming it. Only its owner can read it."""
     user = current_user(request)
+    data = sync.generated_for(set_id, user["id"]) if user else None
+    if not data:
+        return refuse("Not found.", 404)
+    return {"set": data}
+
+
+# ---------------------------------------------------------------- sync between computers (see server/sync.py)
+def sync_user(request: Request):
+    auth = request.headers.get("authorization", "")
+    return accounts.user_for_sync_key(auth[7:].strip()) if auth.lower().startswith("bearer ") else None
+
+
+@app.post("/api/sync/key")
+def sync_key(payload: dict, request: Request):
+    """Connect a computer: a sync key for its .env file, shown once."""
+    if not same_site(request):
+        return refuse("Request blocked.", 403)
+    user = current_user(request)
+    if not user:
+        return refuse("Sign in first.", 401)
+    return {"key": accounts.create_sync_key(user["id"], payload.get("label")),
+            "url": site_url(request)}
+
+
+def site_url(request: Request) -> str:
+    """This site's public address (Railway sits behind a proxy that speaks https)."""
+    scheme = request.headers.get("x-forwarded-proto", request.url.scheme).split(",")[0].strip()
+    host = request.headers.get("x-forwarded-host") or request.headers.get("host", "")
+    return f"{scheme}://{host}"
+
+
+@app.get("/api/sync/progress")
+def sync_get_progress(request: Request):
+    user = sync_user(request)
+    if not user:
+        return refuse("Not a valid sync key.", 401)
+    return {"progress": accounts.get_progress(user["id"])}
+
+
+@app.put("/api/sync/progress")
+def sync_put_progress(payload: dict, request: Request):
+    user = sync_user(request)
+    if not user:
+        return refuse("Not a valid sync key.", 401)
+    try:
+        accounts.save_progress(user["id"], payload.get("progress"))
+    except accounts.AccountError as e:
+        return refuse(str(e), e.status)
+    return {"ok": True}
+
+
+@app.put("/api/sync/generated")
+def sync_put_generated(payload: dict, request: Request):
+    user = sync_user(request)
+    data = payload.get("set")
+    if not user:
+        return refuse("Not a valid sync key.", 401)
+    if not isinstance(data, dict) or not str(data.get("id", "")).startswith("gen-") or len(str(data)) > 200_000:
+        return refuse("Not a quiz set.", 400)
+    if not accounts.generated_exists(data["id"]):
+        accounts.save_generated(data["id"], user["id"], str(data.get("base", ""))[:40], data)
+    return {"ok": True}
+
+
+@app.get("/api/sync/generated/{set_id}")
+def sync_get_generated(set_id: str, request: Request):
+    user = sync_user(request)
     data = accounts.get_generated(set_id, user["id"]) if user else None
     if not data:
         return refuse("Not found.", 404)
     return {"set": data}
+
+
+# The local app's side: it asks this server, which talks to your site with the key from .env.
+@app.get("/api/sync/pull")
+def sync_pull(request: Request):
+    if not current_user(request) or not sync.enabled():
+        return refuse("Sync isn't set up on this computer.", 400)
+    try:
+        return {"progress": sync.pull()}
+    except sync.SyncError as e:
+        return refuse(str(e), 502)
+
+
+@app.put("/api/sync/push")
+def sync_push(payload: dict, request: Request):
+    if not same_site(request):
+        return refuse("Request blocked.", 403)
+    if not current_user(request) or not sync.enabled():
+        return refuse("Sync isn't set up on this computer.", 400)
+    try:
+        sync.push(payload.get("progress") or {})
+    except sync.SyncError as e:
+        return refuse(str(e), 502)
+    return {"ok": True}
 
 
 @app.post("/api/dispute")
@@ -277,14 +383,14 @@ def dispute_reply(payload: dict, request: Request):
         req = dispute.validate(payload, user["id"])
     except tutor.TutorError as e:
         return JSONResponse({"error": str(e)}, status_code=e.status)
-    blocked = tutor.LIMITS.take(who)
+    blocked = take_reply(user, who)
     if blocked:
         return JSONResponse({"error": "The tutor has used up today's replies. They reset at midnight UTC.", "remaining": 0}, status_code=429)
     try:
         text, flagged, off_topic = dispute.reply(req)
     except tutor.TutorError as e:
         tutor.LIMITS.refund(who)
-        return JSONResponse({"error": str(e), "remaining": tutor.LIMITS.remaining(who)}, status_code=e.status)
+        return JSONResponse({"error": str(e), "remaining": replies_left(user, who)}, status_code=e.status)
     if off_topic:
         tutor.LIMITS.off_topic(who)
     if flagged:
@@ -292,7 +398,7 @@ def dispute_reply(payload: dict, request: Request):
             accounts.add_feedback(user["id"], f"Flagged question: {req['quiz']['title']}, {req['q']['title']}", dispute.flag_text(req, text))
         except accounts.AccountError:
             pass  # the hourly feedback limit; the reply still goes through
-    return {"reply": text, "flagged": flagged, "remaining": tutor.LIMITS.remaining(who)}
+    return {"reply": text, "flagged": flagged, "remaining": replies_left(user, who)}
 
 
 @app.post("/api/tutor")
@@ -307,7 +413,7 @@ def tutor_reply(payload: dict, request: Request):
         req = tutor.validate(payload)
     except tutor.TutorError as e:
         return JSONResponse({"error": str(e)}, status_code=e.status)
-    blocked = tutor.LIMITS.take(who)
+    blocked = take_reply(user, who)
     if blocked == "visitor":
         return JSONResponse({"error": f"You've used today's {tutor.HINTS_PER_VISITOR_PER_DAY} tutor replies. "
                                       "They reset at midnight UTC.", "remaining": 0}, status_code=429)
@@ -318,10 +424,10 @@ def tutor_reply(payload: dict, request: Request):
         reply, sample, off_topic, visual = tutor.answer(req)
     except tutor.TutorError as e:
         tutor.LIMITS.refund(who)  # a failed reply doesn't count against the visitor
-        return JSONResponse({"error": str(e), "remaining": tutor.LIMITS.remaining(who)}, status_code=e.status)
+        return JSONResponse({"error": str(e), "remaining": replies_left(user, who)}, status_code=e.status)
     if off_topic:
         tutor.LIMITS.off_topic(who)
-    out = {"reply": reply, "sample": sample, "level": req["level"], "remaining": tutor.LIMITS.remaining(who)}
+    out = {"reply": reply, "sample": sample, "level": req["level"], "remaining": replies_left(user, who)}
     if visual:
         out["visual"] = visual
     return out

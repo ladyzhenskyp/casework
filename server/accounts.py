@@ -107,6 +107,13 @@ def _init(con):
       text TEXT NOT NULL,
       created_at TEXT NOT NULL
     );
+    CREATE TABLE IF NOT EXISTS sync_keys (
+      key_hash TEXT PRIMARY KEY,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      label TEXT,
+      created_at TEXT NOT NULL,
+      last_used TEXT
+    );
     CREATE TABLE IF NOT EXISTS generated_sets (
       id TEXT PRIMARY KEY,
       user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -424,3 +431,30 @@ def get_generated(set_id, user_id):
     with db() as con:
         r = con.execute("SELECT data FROM generated_sets WHERE id = ? AND user_id = ?", (set_id, user_id)).fetchone()
     return json.loads(r["data"]) if r else None
+
+
+# ---------------------------------------------------------------- sync keys (a computer's local copy syncing with this site)
+def create_sync_key(user_id, label="") -> str:
+    """A long random key for one computer. Only its hash is stored; the key is shown once."""
+    key = "cwsync_" + secrets.token_urlsafe(32)
+    with db() as con:
+        con.execute("INSERT INTO sync_keys (key_hash, user_id, label, created_at) VALUES (?, ?, ?, ?)",
+                    (_token_hash(key), user_id, str(label or "")[:60], now()))
+    return key
+
+
+def user_for_sync_key(key) -> dict | None:
+    if not key or not str(key).startswith("cwsync_"):
+        return None
+    with db() as con:
+        row = con.execute("SELECT u.* FROM sync_keys k JOIN users u ON u.id = k.user_id WHERE k.key_hash = ?",
+                          (_token_hash(key),)).fetchone()
+        if not row:
+            return None
+        con.execute("UPDATE sync_keys SET last_used = ? WHERE key_hash = ?", (now(), _token_hash(key)))
+        return public_user(row)
+
+
+def generated_exists(set_id) -> bool:
+    with db() as con:
+        return con.execute("SELECT 1 FROM generated_sets WHERE id = ?", (set_id,)).fetchone() is not None
