@@ -51,7 +51,7 @@ p{margin:0}
 .nav .wrap{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:16px}
 .nav::before{content:"";position:absolute;inset:-14px 0 -12px;background:rgba(251,244,239,.9);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom:1px solid var(--line);opacity:0;transition:opacity .35s;pointer-events:none}
 .nav.light::before{opacity:1}
-.nav .cta-pill{justify-self:end;pointer-events:auto}
+.nav-end{justify-self:end;display:flex;align-items:center;gap:8px;pointer-events:auto}
 .nav .nav-links{justify-self:center;padding:8px 9px}
 .links{display:flex;gap:4px}
 .pill{pointer-events:auto;display:flex;align-items:center;gap:4px;padding:6px;border-radius:12px;background:rgba(46,13,22,.72);border:1px solid rgba(251,234,230,.14);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);transition:background .35s,border-color .35s,box-shadow .35s}
@@ -68,6 +68,24 @@ p{margin:0}
 .nav.light .cta-pill{background:var(--wine);color:#fff}
 .cta-pill:hover{transform:translateY(-1px)}
 .cta-pill svg{width:14px;height:14px}
+
+/* phone menu */
+.menu-btn{display:none;width:42px;height:42px;padding:0;place-items:center;cursor:pointer;color:var(--on-stage)}
+.nav.light .menu-btn{color:var(--cocoa)}
+.menu-btn svg{width:20px;height:20px}
+.menu-btn path{stroke:currentColor;stroke-width:1.8;stroke-linecap:round;transform-origin:10px 10px;transition:transform .28s cubic-bezier(.2,.8,.2,1),opacity .2s}
+.menu-btn[aria-expanded="true"] .l1{transform:translateY(4px) rotate(45deg)}
+.menu-btn[aria-expanded="true"] .l2{opacity:0}
+.menu-btn[aria-expanded="true"] .l3{transform:translateY(-4px) rotate(-45deg)}
+.mnav-wrap{position:relative}
+.mnav{pointer-events:auto;margin-top:10px;display:grid;padding:8px;border-radius:14px;background:rgba(46,13,22,.94);border:1px solid rgba(251,234,230,.14);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);box-shadow:0 24px 50px -24px rgba(0,0,0,.6);transform-origin:top right;animation:mIn .26s cubic-bezier(.2,.8,.2,1)}
+.mnav[hidden]{display:none}
+.mnav a{display:flex;align-items:center;min-height:48px;padding:0 14px;border-radius:9px;color:var(--on-stage);text-decoration:none;font-size:17px;font-weight:500}
+.mnav a:hover,.mnav a:focus-visible{background:rgba(251,234,230,.1);outline:none}
+.nav.light .mnav{background:rgba(251,244,239,.97);border-color:var(--line)}
+.nav.light .mnav a{color:var(--cocoa)}
+.nav.light .mnav a:hover,.nav.light .mnav a:focus-visible{background:var(--blush)}
+@keyframes mIn{from{opacity:0;transform:translateY(-6px) scale(.98)}to{opacity:1;transform:none}}
 
 /* ---------- buttons ---------- */
 .btn{display:inline-flex;align-items:center;gap:10px;height:46px;padding:0 20px;border-radius:8px;font:600 15px/1 var(--sans);letter-spacing:-.005em;text-decoration:none;cursor:pointer;border:0;transition:transform .2s cubic-bezier(.2,.8,.2,1),box-shadow .2s,background .2s}
@@ -148,9 +166,31 @@ table.grid td{padding:8px 12px;border-bottom:1px solid var(--line)}
 table.grid tr:last-child td{border-bottom:0}
 .cause{display:inline-flex;align-items:center;gap:7px}
 .cause i{width:8px;height:8px;border-radius:2px}
-.tutor{border-left:1px solid var(--line);padding:18px;display:flex;flex-direction:column;gap:12px;background:#FDF9F6}
-.tutor h4{margin:0;font-size:13px;font-weight:600;display:flex;align-items:center;gap:8px}
-.tutor h4 .badge{font-family:var(--mono);font-size:11px;font-weight:500;color:var(--mocha);background:var(--cream);border:1px solid var(--line);padding:2px 7px;border-radius:5px;margin-left:auto}
+.app-top{display:flex;align-items:center;gap:18px;height:46px;padding:0 16px;background:var(--stage);color:#F3D9D4;font-size:12.5px;white-space:nowrap}
+.at-logo{display:inline-flex;align-items:center;gap:7px;font-family:"Unbounded",var(--sans);font-weight:600;font-size:13px;color:var(--on-stage)}
+.at-logo svg{width:17px;height:17px}
+.at-dom{color:#C9A39C;padding-left:16px;border-left:1px solid rgba(251,234,230,.14)}
+.at-q{color:var(--on-stage)}
+.at-prog{margin-left:auto;display:inline-flex;align-items:center;gap:10px;color:#C9A39C}
+.at-prog i{width:120px;height:5px;border-radius:3px;background:rgba(251,234,230,.14);overflow:hidden}.at-prog b{display:block;width:50%;height:100%;background:var(--rose)}
+.at-fb{border:1px solid rgba(251,234,230,.25);border-radius:7px;padding:5px 11px;font-weight:600;color:var(--on-stage)}
+.at-av{width:24px;height:24px;border-radius:50%;background:var(--rose);color:var(--stage);display:grid;place-items:center;font-weight:700;font-size:11.5px}
+.ed-act{display:inline-flex;align-items:center;gap:8px}
+.reset{border:1px solid rgba(251,234,230,.18);border-radius:7px;padding:6px 10px;font:500 12px var(--sans);color:#D9B3AC}
+.run kbd{font:600 10px var(--mono);background:rgba(31,8,14,.14);border-radius:4px;padding:2px 5px;margin-left:2px}
+.res-sum{font-size:13px;color:var(--mocha)}
+.wpanel{border-left:1px solid var(--line);padding:0 16px 18px;display:flex;flex-direction:column;gap:12px;background:#FDF9F6;min-width:0}
+.wp-tabs{display:grid;grid-template-columns:repeat(3,1fr);border-bottom:1px solid var(--line);margin:0 -16px;padding:0 8px}
+.wp-tabs span{text-align:center;padding:13px 0 11px;font-size:13px;color:var(--mocha)}
+.wp-tabs .on{color:var(--cocoa);font-weight:600;box-shadow:inset 0 -2px 0 var(--wine)}
+.wp-intro{font-size:12.5px;color:var(--mocha);line-height:1.5;margin:0}
+.ladder-m{list-style:none;margin:0;padding:0;display:grid;gap:9px;font-size:12.5px;color:var(--mocha)}
+.ladder-m li{display:grid;grid-template-columns:14px minmax(0,1fr);gap:8px;align-items:start;line-height:1.35}
+.ladder-m li i{width:11px;height:11px;border-radius:50%;border:1.5px solid var(--nude);margin-top:2px}
+.ladder-m li.done i{background:var(--wine);border-color:var(--wine)}
+.ladder-m li.walk i{border-style:dashed}
+.ladder-m b{color:var(--cocoa);font-weight:600;margin-right:4px}
+.wpanel .hint-btn{margin-top:0;background:var(--wine);color:#fff;border:0}
 .step{border:1px solid var(--line);border-radius:10px;padding:12px;background:#fff;font-size:13px;line-height:1.5}
 .step .lv{display:flex;align-items:center;gap:8px;font-size:11.5px;font-weight:600;color:var(--wine);margin-bottom:6px}
 .step .lv span{font-family:var(--mono);font-weight:500;color:var(--mocha)}
@@ -240,7 +280,8 @@ table.grid tr:last-child td{border-bottom:0}
 /* ---------- responsive ---------- */
 @media (max-width:1080px){
   .app{grid-template-columns:200px minmax(0,1fr)}
-  .tutor{display:none}
+  .wpanel{display:none}
+  .at-dom,.at-fb{display:none}
 }
 @media (max-width:900px){
   .sec-head,.closer-grid{grid-template-columns:minmax(0,1fr)}
@@ -248,6 +289,7 @@ table.grid tr:last-child td{border-bottom:0}
   .card{min-height:0}
   .links,.nav-links{display:none}
   .nav .wrap{grid-template-columns:1fr auto}
+  .menu-btn{display:grid}
   .case-row{grid-template-columns:44px minmax(0,1fr) auto}
   .case-row .sk{display:none}
 }
@@ -259,10 +301,13 @@ table.grid tr:last-child td{border-bottom:0}
   .legend{margin-top:300px}
   .btn{height:48px;padding:0 20px;font-size:15px}
   .win-bar .url{display:none}
+  .at-q,.at-prog i{display:none}
+  .ed-act .reset,.run kbd{display:none}
 }
 @media (prefers-reduced-motion:reduce){
   html{scroll-behavior:auto}
   .caret{animation:none}
+  .mnav{animation:none}.menu-btn path{transition:none}
   .btn,.case-row,.bar span{transition:none}
 }
 </style>
@@ -282,9 +327,19 @@ table.grid tr:last-child td{border-bottom:0}
         <a href="/signin/">Sign in</a>
       </nav>
     </div>
-    <a class="cta-pill" href="/app/">Get started
-      <svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M3 8h9m-3.5-4L12 8l-3.5 4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+    <div class="nav-end">
+      <a class="cta-pill" href="/app/">Get started
+        <svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M3 8h9m-3.5-4L12 8l-3.5 4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+      <button class="menu-btn pill" id="menu-btn" type="button" aria-expanded="false" aria-controls="mnav" aria-label="Menu">
+        <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path class="l1" d="M3.5 6h13"/><path class="l2" d="M3.5 10h13"/><path class="l3" d="M3.5 14h13"/></svg></button>
+    </div>
   </div>
+  <div class="wrap mnav-wrap"><nav class="mnav" id="mnav" aria-label="Main" hidden>
+    <a href="#workspace">Workspace</a>
+    <a href="#features">How it works</a>
+    <a href="#cases">Cases</a>
+    <a href="/signin/">Sign in</a>
+  </nav></div>
 </header>
 
 <main id="top">
@@ -319,10 +374,15 @@ table.grid tr:last-child td{border-bottom:0}
       </div>
 
       <div class="window" id="win">
-        <div class="win-bar"><div class="lights"><i></i><i></i><i></i></div><div class="url">casework.app/cases/15</div></div>
+        <div class="win-bar"><div class="lights"><i></i><i></i><i></i></div><div class="url">/app/#case-15</div></div>
+        <div class="app-top" aria-hidden="true">
+          <span class="at-logo"><svg viewBox="0 0 24 24" fill="none"><path d="M12 1 22 7v10l-10 6L2 17V7z" fill="#7A1F31" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M12 1v22M2 7l20 10M22 7 2 17" stroke="#E59AA6" stroke-width="1" opacity=".85"/></svg>casework</span>
+          <span class="at-dom">Support operations</span><span class="at-q">Quizzes ▾</span>
+          <span class="at-prog">10 of 20 solved <i><b></b></i></span><span class="at-fb">Feedback</span><span class="at-av">T</span>
+        </div>
         <div class="app">
           <aside class="side" aria-label="Case list">
-            <h4>Support operations</h4>
+            <h4>Advanced</h4>
             <div class="case-link"><span class="n">10</span>Customers on the wrong clock<span class="st done"><svg viewBox="0 0 10 10" fill="none"><path d="M2 5.2 4.2 7.4 8 3" stroke="#fff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span></div>
             <div class="case-link"><span class="n">11</span>Why the syncs failed<span class="st done"><svg viewBox="0 0 10 10" fill="none"><path d="M2 5.2 4.2 7.4 8 3" stroke="#fff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span></div>
             <div class="case-link"><span class="n">12</span>Still stuck after retries<span class="st done"><svg viewBox="0 0 10 10" fill="none"><path d="M2 5.2 4.2 7.4 8 3" stroke="#fff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span></div>
@@ -338,11 +398,11 @@ table.grid tr:last-child td{border-bottom:0}
               <p>The dashboard says 92.3% of tickets met their first-response SLA. The real number is 84.0%. Count the tickets the dashboard judged wrong, by cause.</p>
             </div>
             <div class="editor">
-              <div class="ed-top"><span>query.sql</span><button class="run" type="button" tabindex="-1"><svg viewBox="0 0 10 10"><path d="M2 1l7 4-7 4z" fill="currentColor"/></svg>Run</button></div>
+              <div class="ed-top"><span>query.sql</span><span class="ed-act"><span class="reset">Reset</span><button class="run" type="button" tabindex="-1"><svg viewBox="0 0 10 10"><path d="M2 1l7 4-7 4z" fill="currentColor"/></svg>Run <kbd>Ctrl Enter</kbd></button></span></div>
               <div class="code"><div class="gutter" id="gut"></div><pre id="sql"></pre></div>
             </div>
             <div class="results">
-              <div class="res-top"><span class="status" id="status"><svg viewBox="0 0 12 12" fill="none"><path d="M2.5 6.3 5 8.8 9.5 3.6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><span id="status-t">3 of 3 rows match</span></span><span class="ms">DuckDB &middot; 41 ms</span></div>
+              <div class="res-top"><span class="status" id="status"><svg viewBox="0 0 12 12" fill="none"><path d="M2.5 6.3 5 8.8 9.5 3.6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><span id="status-t">Match</span></span><span class="res-sum">All 3 rows match the answer key.</span><span class="ms">41 ms</span></div>
               <div class="tbl-wrap">
                 <table class="grid">
                   <thead><tr><th>likely_cause</th><th>tickets</th></tr></thead>
@@ -356,12 +416,18 @@ table.grid tr:last-child td{border-bottom:0}
             </div>
           </div>
 
-          <aside class="tutor" aria-label="AI tutor">
-            <h4>Tutor <span class="badge">2 of 3 hints used</span></h4>
-            <div class="step"><div class="lv">Nudge <span>level 1</span></div>Judge every ticket twice, once the dashboard's way and once the correct way. You want the tickets where the two verdicts disagree.</div>
-            <div class="step"><div class="lv">Structure <span>level 2</span></div>One CTE that computes both verdicts per ticket, then a CASE that labels why they differ. Check which created time each side uses.</div>
-            <div class="step locked"><div class="lv"><svg viewBox="0 0 12 12" fill="none"><rect x="2.5" y="5.5" width="7" height="5" rx="1.2" stroke="currentColor" stroke-width="1.2"/><path d="M4 5.5V4a2 2 0 0 1 4 0v1.5" stroke="currentColor" stroke-width="1.2"/></svg>Skeleton <span>level 3</span></div>A partial query with blanks to fill in.</div>
-            <button class="hint-btn" type="button" tabindex="-1">Show level 3 hint</button>
+          <aside class="wpanel" aria-label="Hints, tables and tutor">
+            <div class="wp-tabs"><span class="on">Hints</span><span>Tables</span><span>Tutor</span></div>
+            <p class="wp-intro">Stuck? Hints unlock one level at a time. None of them write your finished query.</p>
+            <ol class="ladder-m">
+              <li class="done"><i></i><span><b>Nudge</b> What the case is really asking</span></li>
+              <li class="done"><i></i><span><b>Structure</b> Which SQL tools fit</span></li>
+              <li><i></i><span><b>Skeleton</b> A partial query with blanks</span></li>
+              <li class="walk"><i></i><span><b>Walkthrough</b> Unlocks after all three hints and 3 more runs</span></li>
+            </ol>
+            <button class="hint-btn" type="button" tabindex="-1">Get a hint (Skeleton)</button>
+            <div class="step"><div class="lv">Nudge</div>Judge every ticket twice, once the dashboard's way and once the correct way. You want the tickets where the two verdicts disagree.</div>
+            <div class="step"><div class="lv">Structure</div>One CTE that computes both verdicts per ticket, then a CASE that labels why they differ. Check which created time each side uses.</div>
           </aside>
         </div>
       </div>
@@ -537,6 +603,18 @@ table.grid tr:last-child td{border-bottom:0}
     nav.classList.toggle('light', !dark);
   }
   addEventListener('scroll', navTone, {passive:true}); navTone();
+
+  /* ---------------- phone menu ---------------- */
+  var mbtn = document.getElementById('menu-btn'), mnav = document.getElementById('mnav');
+  function setMenu(open){
+    mnav.hidden = !open; mbtn.setAttribute('aria-expanded', String(open));
+    if(open){ mnav.querySelector('a').focus({preventScroll:true}); }
+  }
+  mbtn.addEventListener('click', function(){ setMenu(mnav.hidden); });
+  mnav.addEventListener('click', function(e){ if(e.target.closest('a')) setMenu(false); });
+  addEventListener('keydown', function(e){ if(e.key === 'Escape' && !mnav.hidden){ setMenu(false); mbtn.focus(); } });
+  addEventListener('click', function(e){ if(!mnav.hidden && !e.target.closest('#mnav, #menu-btn')) setMenu(false); });
+  matchMedia('(min-width:901px)').addEventListener('change', function(q){ if(q.matches) setMenu(false); });
 
   /* ---------------- hero 3D: the reconciliation lens ---------------- */
   function lens(){
