@@ -11,6 +11,7 @@ import { createQuiz } from "./quiz.js";
 import * as motion from "./motion.js";
 import { createAccount } from "./account.js";
 import { createLevels } from "./levels.js";
+import { runTour } from "./tour.js";
 
 const TABLES = ["customers", "helpdesk_orgs", "tickets", "ticket_events", "agents", "sla_policies", "csat_responses", "integration_sync_log"];
 const SYSTEMS = [
@@ -303,7 +304,71 @@ function openDrills(level) {
   if (booted) motion.switchIn();
 }
 
-/* ---------- welcome: how Casework works, shown once per account ---------- */
+/* ---------- welcome and guided tour, shown once per account ---------- */
+// Brand-new learners pick where to start; a spotlight tour then walks them
+// through the workspace. On the SQL Basics path the tour stops after the
+// workspace and shows the rest (levels, tests, quizzes, tutor) the first time
+// they open anything outside the basics.
+const WORK_STEPS = (drill) => [
+  { target: "#brief", title: drill ? "Every drill starts with a brief" : "Every case starts with a brief",
+    body: "It says what the team needs. The <b>Rules</b> spell out the details that decide the answer, like what counts as \"still open\"." },
+  { target: "#brief .brief-grid > div:last-child", title: "What to return, and where to look",
+    body: "The columns your result needs and the tables that hold the data. Once you're comfortable, press <b>Hide</b> for a harder challenge." },
+  { target: "#editor-panel", title: "Write your SQL here",
+    body: "Type your query in the editor. Your work is saved for each problem, so you can leave and come back." },
+  { target: "#run-btn", title: "Run it",
+    body: "Press <b>Run</b>, or Ctrl+Enter (Cmd+Enter on a Mac). Highlight part of your query to run just that part." },
+  { target: "#results", title: "Checked right away",
+    body: "Every run is compared with the answer key. If it doesn't match, you'll see what's off, like missing rows or wrong values, without the answer being given away." },
+  { target: ".side", before: () => selectTab("tables"), title: "See the data",
+    body: "The <b>Tables</b> tab lists every table and column. Click a column name to add it to your query." },
+  { target: ".side", before: () => selectTab("hints"), title: "Stuck? Take a hint",
+    body: "Hints unlock one level at a time: a <b>Nudge</b>, then the <b>Structure</b>, then a <b>Skeleton</b> with blanks. None of them write your finished query." },
+];
+const BIG_STEPS = [
+  { target: ["#cases-nav", "#case-select"], title: "Four levels",
+    body: "<b>Foundations</b>, <b>Bridge</b>, <b>Core</b> and <b>Advanced</b>. Each level adds new SQL ideas, all on the same messy support data." },
+  { target: '#cases-nav [data-drills="foundations"]', title: "Drills for repetition",
+    body: "Short exercises on one skill at a time. Come back to them whenever an idea needs more practice." },
+  { target: "#cases-nav .test-btn", title: "Level tests open the next level",
+    body: "Each level ends with a 6-question test. Get 5 right to open the next level. Locked levels show a lock until then." },
+  { target: "#quiz-menu-btn", title: "Practice quizzes",
+    body: "Short quizzes on each level's ideas, fresh practice sets, and new questions the tutor writes for you. The app checks every question before you see it." },
+  { target: ".side", before: () => selectTab("tutor"), title: "Your AI tutor",
+    body: "Ask about the case, an error or any SQL idea. The tutor sees your query and answers one step at a time. Ask it to \"show me\" for a small picture." },
+  { target: ".topbar .progress", title: "Track your progress",
+    body: "Solved cases fill this bar. Progress is saved to your account, so you can pick up on any computer." },
+  { target: "#acct", title: "Feedback and help",
+    body: "Send feedback any time from the top bar. To take this tour again, open your account menu and choose <b>How Casework works</b>." },
+];
+function startTour(steps) {
+  if (quiz?.active) return;
+  runTour(steps, { label: "Casework tour", onDone: () => { selectTab("hints"); saveProgress(); } });
+}
+function tourFromCase() {
+  if (mode !== "case" || current?.id !== CASES[0].id) openCase(CASES[0].id);
+  settings().tourNext = null;
+  setTimeout(() => startTour([...WORK_STEPS(false), ...BIG_STEPS,
+    { target: null, title: "You're ready", body: "Start with <b>Today's urgent queue</b>. Read the brief, write a query and press Run. Good luck!", next: "Let's go" }]), 450);
+}
+function tourFromBasics() {
+  const first = DRILL_SETS.find((d) => d.level === BASICS)?.drills[0];
+  if (!first) { tourFromCase(); return; }
+  openCase(first.id);
+  settings().tourNext = "big"; saveProgress();
+  setTimeout(() => startTour([...WORK_STEPS(true),
+    { target: null, title: "Your first drill", body: `Try <b>${esc(first.title)}</b> now. When you finish the basics, we'll show you the rest of Casework: levels, tests, quizzes and the tutor.`, next: "Let's go" }]), 450);
+}
+/** After the basics: the rest of the tour, the first time they open something outside them. */
+function maybeTourNext() {
+  if (settings().tourNext !== "big" || !current || current.level === BASICS || quiz?.active) return;
+  settings().tourNext = null; saveProgress();
+  setTimeout(() => startTour([
+    { target: null, title: "Nice work on the basics", body: "Here's the rest of Casework, in a few quick stops." },
+    ...BIG_STEPS,
+    { target: null, title: "You're ready", body: "Read the brief, write a query and press Run. Good luck!", next: "Let's go" }]), 600);
+}
+
 function showWelcome() {
   let dlg = $("welcome-dialog");
   if (!dlg) {
@@ -312,29 +377,30 @@ function showWelcome() {
     dlg.setAttribute("aria-labelledby", "welcome-title");
     document.body.append(dlg);
   }
-  const steps = [
-    ["Read the brief", "Each case is a request from a support team, with rules and the columns to return."],
-    ["Look at the data", "The Tables tab on the right lists every table and column."],
-    ["Write a query and run it", "Press Run or Ctrl+Enter (Cmd+Enter on a Mac). Every run is checked against the answer key."],
-    ["Stuck? Ask for a hint", "Hints go one small step at a time and never write your finished query."],
-    ["Pass the level test", "Each level ends with a short test. Passing it opens the next level."],
-  ];
   dlg.innerHTML = `<div class="dlg-body">
     <button type="button" class="dlg-x" aria-label="Close">×</button>
     <h2 id="welcome-title">Welcome to Casework</h2>
-    <p class="dlg-sub">Real support operations problems, solved with SQL. Here's how it works.</p>
-    <ol class="welcome-steps">${steps.map(([t, d]) => `<li><strong>${t}</strong><span>${d}</span></li>`).join("")}</ol>
-    <div class="welcome-go">
-      <button type="button" class="ghost" id="welcome-basics">Warm up with SQL Basics 101</button>
-      <button type="button" class="next-btn" id="welcome-start" autofocus>Start case 01</button>
+    <p class="dlg-sub">Real support operations problems, solved with SQL. A short tour will show you around. Where would you like to start?</p>
+    <div class="welcome-paths">
+      <button type="button" class="welcome-path" id="welcome-basics">
+        <span class="wp-ic" aria-hidden="true">101</span>
+        <span class="wp-t">Start with SQL Basics 101<small>Four tiny warm-up drills. Good if your SQL is rusty.</small></span>
+        <span class="wp-go" aria-hidden="true">→</span></button>
+      <button type="button" class="welcome-path" id="welcome-start" autofocus>
+        <span class="wp-ic" aria-hidden="true">01</span>
+        <span class="wp-t">Jump into case 01<small>Your first real support problem.</small></span>
+        <span class="wp-go" aria-hidden="true">→</span></button>
     </div>
+    <button type="button" class="welcome-skip" id="welcome-skip">Skip the tour</button>
   </div>`;
   const done = () => { if (!settings().welcomed) { settings().welcomed = true; saveProgress(); } };
   dlg.addEventListener("close", done, { once: true });
   dlg.querySelector(".dlg-x").addEventListener("click", () => dlg.close());
-  $("welcome-basics").addEventListener("click", () => { dlg.close(); openDrills(BASICS); });
-  $("welcome-start").addEventListener("click", () => { dlg.close(); if (quiz?.active || mode !== "case" || current?.id !== CASES[0].id) openCase(CASES[0].id); });
+  $("welcome-skip").addEventListener("click", () => { settings().tourNext = null; dlg.close(); });
+  $("welcome-basics").addEventListener("click", () => { dlg.close(); tourFromBasics(); });
+  $("welcome-start").addEventListener("click", () => { dlg.close(); tourFromCase(); });
   dlg.showModal();
+  motion.pop?.(dlg.querySelector(".dlg-body"));
 }
 /** Brand-new learners only: nothing started yet and the welcome not seen. */
 function maybeWelcome() {
@@ -550,6 +616,7 @@ function openCase(id) {
   $("case-title").textContent = current.title;
   $("case-prompt").innerHTML = esc(current.prompt);
   renderScaffolding();
+  if (booted) maybeTourNext();
   const st = caseState(current.id);
   setEditor(st.query ?? starterQuery(current));
   renderNav();
@@ -1094,7 +1161,7 @@ async function main() {
   document.body.classList.remove("booting"); // reveal, then play the entrance in the same frame
   motion.entrance();
   booted = true;
-  if (account.user) setTimeout(maybeWelcome, 700); // after the entrance settles
+  if (account.user) setTimeout(() => { maybeWelcome(); maybeTourNext(); }, 700); // after the entrance settles
   try {
     conn = await dbReady;
     view.dispatch({ effects: sqlConf.reconfigure(sqlExtension()) });
