@@ -115,7 +115,7 @@ QUIZZES = [
         ],
         "answer": 4,
         "fixed_line": "  ON c.customer_id = o.crm_customer_id",
-        "explain": "ON describes which rows belong together, so it needs `=`. With `!=`, an org with a mistyped ID \"matches\" every customer, so its customer side is never NULL and WHERE skips it. Find non-matches afterward, with `IS NULL`.",
+        "explain": "ON describes which rows belong together, so it needs `=`. With `!=` (not equal to), an org with a mistyped ID \"matches\" every customer, so its customer side is never NULL and WHERE skips it. Find non-matches afterward, with `IS NULL`.",
       },
     ],
   },

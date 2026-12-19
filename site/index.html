@@ -5,6 +5,18 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="description" content="SQL practice on real support operations data, with an AI tutor that gives hints instead of answers.">
 <title>Casework</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 1 22 7v10l-10 6L2 17V7z' fill='%237A1F31' stroke='%231F080E' stroke-width='1.6' stroke-linejoin='round'/%3E%3Cpath d='M12 1v22M2 7l20 10M22 7 2 17' stroke='%23E59AA6' stroke-width='1'/%3E%3C/svg%3E">
+<!-- Link preview (LinkedIn, Slack, iMessage): the image must be an absolute address on the live site -->
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Casework">
+<meta property="og:title" content="Casework: SQL practice on real ops data">
+<meta property="og:description" content="Real support operations cases on messy data, with an AI tutor that gives hints, never the answer.">
+<meta property="og:url" content="https://casework-production.up.railway.app/">
+<meta property="og:image" content="https://casework-production.up.railway.app/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Casework: SQL practice on real ops data. 20 cases, drills, quizzes and level tests.">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400..800&family=Unbounded:wght@600&family=Geist+Mono:wght@400;500;600&display=swap">
@@ -275,6 +287,8 @@ table.grid tr:last-child td{border-bottom:0}
 .facts{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px 20px;font-size:15px;margin-bottom:30px}
 .facts dt{font-family:var(--mono);font-size:12px;color:var(--on-stage-2);padding-top:3px}
 .facts dd{margin:0}
+.foot a{color:var(--on-stage);text-decoration:underline;text-underline-offset:3px;text-decoration-color:rgba(251,234,230,.35)}
+.foot a:hover{text-decoration-color:var(--on-stage)}
 .foot{margin-top:clamp(60px,8vw,110px);padding-top:22px;border-top:1px solid rgba(251,234,230,.12);display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;font-family:var(--mono);font-size:12px;color:var(--on-stage-2)}
 
 /* ---------- responsive ---------- */
@@ -526,7 +540,7 @@ table.grid tr:last-child td{border-bottom:0}
 <footer class="closer" aria-labelledby="cl-h">
   <div class="wrap">
     <div class="closer-grid">
-      <h2 id="cl-h">Open the first case.</h2>
+      <h2 id="cl-h">Get started.</h2>
       <div>
         <p>Built by Patricia, an operations and customer success professional, as a portfolio project and her own interview practice.</p>
         <dl class="facts">
@@ -538,7 +552,10 @@ table.grid tr:last-child td{border-bottom:0}
           <svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M3 8h9m-3.5-4L12 8l-3.5 4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
       </div>
     </div>
-    <div class="foot"><span>Casework &middot; a portfolio project by Patricia</span><span>All names and records are invented.</span></div>
+    <div class="foot">
+      <span>Casework &middot; a portfolio project by Patricia &middot; <a href="https://github.com/ladyzhenskyp/casework">Source on GitHub</a></span>
+      <span>All names and records are invented. Tutor questions go to Anthropic's Claude without your name or email.</span>
+    </div>
   </div>
 </footer>
 
