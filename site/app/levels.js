@@ -72,7 +72,7 @@ export function createLevels({ levels, getProgress, getCases, getDrills, getTest
     record,
     setLocks(on) { locksOn = on !== false; },
     get locksOn() { return locksOn; },
-    testFor, testState, passed, lockedBy, pickVersion, begin, finish,
+    testFor, testState, passed, started, lockedBy, pickVersion, begin, finish,
     tries: (id) => testState(id).attempts.length,
   };
 }

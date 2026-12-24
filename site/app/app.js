@@ -1,4 +1,4 @@
-// Casework workspace: case list, brief, SQL editor, in-browser DuckDB and answer checking.
+// Casework workspace: learning path, brief, SQL editor, in-browser DuckDB and answer checking.
 import * as duckdb from "https://cdn.jsdelivr.net/npm/@duckdb/duckdb-wasm@1.29.0/+esm";
 import {
   EditorView, EditorState, Compartment, Prec, keymap, placeholder, basicSetup,
@@ -38,7 +38,7 @@ let TESTS = [];   // one test per level; passing it opens the next level
 let POOLS = [];   // extra practice questions, used only by fresh practice
 let DRILL_SETS = [];
 const DRILLS = {}; // drill id -> drill (drills work like small cases)
-let mode = "case"; // case | quiz | picker | locked
+let mode = "case"; // case | quiz | picker | checkpoint | locked
 let booted = false; // after the first load, switching items animates
 let pickerLevel = null;
 const findItem = (id) => CASES.find((c) => c.id === id) || DRILLS[id];
@@ -49,8 +49,6 @@ let tutorOn = false; // the server has a Claude key, so tests can get tutor-writ
 let pendingUnlock = []; // levels a test just opened, animated on the next case-list draw
 const BASICS = "basics"; // SQL Basics 101: an optional warm-up set, outside the levels (never locked, never counted)
 const levelName = (lv) => (lv === BASICS ? "SQL Basics 101" : LEVELS.find(([k]) => k === lv)?.[1] || lv);
-const TEST_SVG = '<svg viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M3 2.5h6v7.5H3zM4.6 5h2.8M4.6 7h2" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round"/></svg>';
-const SPARK_SVG = '<svg viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M6 1.5v3M6 7.5v3M1.5 6h3M7.5 6h3M3 3l1.2 1.2M7.8 7.8 9 9M9 3 7.8 4.2M4.2 7.8 3 9" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>';
 const LOCK_SVG = '<svg viewBox="0 0 12 12" fill="none" aria-hidden="true"><rect x="2.5" y="5.5" width="7" height="5" rx="1.2" stroke="currentColor" stroke-width="1.3"/><path d="M4 5.5V4a2 2 0 0 1 4 0v1.5" stroke="currentColor" stroke-width="1.3"/></svg>';
 const lastRun = {}; // case id -> short description of the latest run, for the tutor
 
@@ -68,84 +66,122 @@ const progress = loadProgress();
 const settings = () => (progress.settings ||= { hideReturns: false, hideTables: false });
 const caseState = (id) => (progress.cases[id] ||= { status: "new", hints: 0, query: null });
 
-/* ---------------- case list ---------------- */
-const CHECK = '<svg viewBox="0 0 10 10" fill="none"><path d="M2 5.2 4.2 7.4 8 3" stroke="#fff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-function statusIcon(id) {
-  const s = caseState(id);
-  if (s.status === "solved") {
-    const title = s.walkthrough ? "Solved with help" : s.hints ? "Solved with hints" : "Solved";
-    return `<span class="st ${s.hints || s.walkthrough ? "hinted" : "solved"}" title="${title}">${CHECK}</span>`;
-  }
-  if (s.status === "started") return '<span class="st started" title="Started"></span>';
-  return '<span class="st" title="Not started"></span>';
+/* ---------------- learning path (side bar; a drawer on phones) ---------------- */
+// Each level lists what to do in order: cases, drills, checkpoint quiz, level test.
+// Finished levels fold to a summary, locked ones to a heading, so the level
+// you're on gets the room. Clicking a heading folds or unfolds its level.
+const CHECK = '<svg viewBox="0 0 10 10" fill="none" aria-hidden="true"><path d="M2 5.2 4.2 7.4 8 3" stroke="#fff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const CARET = '<svg class="lvl-caret" viewBox="0 0 10 10" fill="none" aria-hidden="true"><path d="M2.5 3.8 5 6.3l2.5-2.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const foldChoice = {};      // level -> true (open) or false (folded), when the learner chose
+let lastHere = null;        // the level of the open item, to notice when it changes
+let checkpointLevel = null; // while a checkpoint page is open
+let lockedLevel = null;     // while a locked level's card is open
+
+/** The round (cases) or square (drills, quiz, test) mark at the start of a row. */
+function mark(state, title, square = false) {
+  const tick = state === "solved" || state === "hinted" ? CHECK : "";
+  return `<span class="st ${state}${square ? " sq" : ""}" title="${esc(title)}">${tick}<span class="sr">${esc(title)}.</span></span>`;
 }
+function caseMark(id) {
+  const s = caseState(id);
+  if (s.status === "solved") return mark(s.hints || s.walkthrough ? "hinted" : "solved", s.walkthrough ? "Solved with help" : s.hints ? "Solved with hints" : "Solved");
+  return s.status === "started" ? mark("started", "Started") : mark("", "Not started");
+}
+const countMark = (done, total, square) => (done >= total ? mark("solved", "Done", square) : done ? mark("started", "Started", square) : mark("", "Not started", square));
+
+const levelCases = (lv) => CASES.filter((c) => c.level === lv);
+const levelDrills = (lv) => DRILL_SETS.filter((d) => d.level === lv).flatMap((d) => d.drills);
+const solvedIn = (items) => items.filter((x) => caseState(x.id).status === "solved").length;
+const hasCheckpoint = (lv) => practicePool(lv).length > 0;
+
+/** Every practice set taken in a level: its fixed quizzes, tutor-written sets and mixed practice. */
+function checkpointState(lv) {
+  const sets = QUIZZES.filter((q) => q.level === lv);
+  const all = [...sets, ...sets.flatMap((q) => progress.generated?.[q.id] || [])].map((q) => ({ id: q.id, size: q.questions.length }));
+  all.push({ id: `practice-${lv}`, size: 6 });
+  const taken = all.map((x) => ({ ...x, best: progress.quizzes?.[x.id]?.best })).filter((x) => x.best != null);
+  const best = taken.sort((x, y) => y.best / y.size - x.best / x.size)[0] || null;
+  return { best, going: all.some((x) => progress.sessions?.[x.id]) };
+}
+
+/** Progress through a level, each case and each other step counting the same. Basics 101 is optional and never counts. */
+function levelStats(lv) {
+  const cases = levelCases(lv), drills = levelDrills(lv), test = levels.testFor(lv);
+  const solved = solvedIn(cases), drilled = solvedIn(drills), cp = checkpointState(lv);
+  const passed = levels.passed(lv);
+  const steps = cases.length + (drills.length ? 1 : 0) + (hasCheckpoint(lv) ? 1 : 0) + (test ? 1 : 0);
+  const done = solved + (drills.length ? drilled / drills.length : 0) + (hasCheckpoint(lv) && cp.best ? 1 : 0) + (passed ? 1 : 0);
+  return { cases, drills, test, solved, drilled, cp, passed,
+    pct: steps ? Math.round((100 * done) / steps) : 0,
+    touched: done > 0 || cp.going || levels.started(lv) || Boolean(test && levels.tries(test.id)),
+    finished: test ? passed : cases.length > 0 && solved === cases.length };
+}
+
+/** The level that the open case, drill, quiz or test belongs to. */
+function hereLevel() {
+  const lv = mode === "case" ? current?.level : mode === "picker" ? pickerLevel : mode === "locked" ? null
+    : quiz?.active ? (quiz.id.startsWith("practice-") ? quiz.id.slice(9) : [...QUIZZES, ...TESTS, ...genSets()].find((q) => q.id === quiz.id)?.level)
+    : checkpointLevel;
+  return lv === BASICS ? LEVELS[0][0] : lv || null;
+}
+/** Open by default: the level you're in, and the first one still to finish. */
+function isOpen(lv) {
+  if (lv in foldChoice) return foldChoice[lv];
+  const next = LEVELS.find(([k]) => !levels.lockedBy(k) && !levelStats(k).finished)?.[0];
+  return lv === lastHere || lv === next;
+}
+
 function renderNav() {
   const nav = $("cases-nav");
-  const inQuiz = quiz?.active;
-  const drillRow = (lv, lock) => {
-    const sets = DRILL_SETS.filter((d) => d.level === lv);
-    if (!sets.length) return "";
-    const all = sets.flatMap((d) => d.drills);
-    const done = all.filter((d) => caseState(d.id).status === "solved").length;
-    const here = (mode === "picker" && pickerLevel === lv) || (mode === "case" && isDrill(current) && current.level === lv);
-    return `<button class="case-btn quiz-btn drill-btn${lock ? " locked" : ""}" type="button" data-drills="${lv}" ${here ? 'aria-current="true"' : ""} ${lock ? 'aria-disabled="true"' : ""}>
-       <span class="n" aria-hidden="true"><svg viewBox="0 0 12 12" fill="none"><path d="M2 9.5 4.5 7l2 2L10 4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
-       <span class="t">${levelName(lv)} drills</span><span class="qscore">${done}/${all.length}</span></button>`;
-  };
-  const testRow = (lv, lock) => {
-    const t = levels.testFor(lv);
-    if (!t) return "";
+  const focused = nav.contains(document.activeElement) ? document.activeElement.dataset.k : null; // the list is redrawn, so put focus back after
+  const here = hereLevel();
+  if (here !== lastHere) { delete foldChoice[here]; lastHere = here; }
+  const testOpen = quiz?.active && quiz.id.startsWith("test-");
+  const row = (k, { icon, label, meta = "", on = false, cls = "", title = "" }) =>
+    `<button class="case-btn ${cls}" type="button" data-k="${k}" ${on ? 'aria-current="true"' : ""}>${icon}<span class="t"${title ? ` title="${esc(title)}"` : ""}>${label}</span><span class="meta">${meta}</span></button>`;
+  const drillsOpen = (lv) => (mode === "picker" && pickerLevel === lv) || (mode === "case" && isDrill(current) && current.level === lv);
+  const testRow = (lv, st) => {
+    const t = st.test, tries = levels.tries(t.id);
     const s = levels.testState(t.id);
-    const i = LEVELS.findIndex(([k]) => k === lv);
-    const gate = LEVELS.slice(i + 1).some(([k]) => levels.lockedBy(k) === t);
-    const tries = s.attempts.length;
-    const [cls, label] = s.passed ? ["passed", "Passed"] : gate ? ["required", "Required"] : ["", tries ? `${tries} ${tries === 1 ? "try" : "tries"}` : "Not taken"];
-    const here = inQuiz && quiz.id === t.id;
-    return `<button class="case-btn test-btn ${cls}${lock ? " locked" : ""}" type="button" data-test="${t.id}" ${here ? 'aria-current="true"' : ""} ${lock ? 'aria-disabled="true"' : ""}>
-       <span class="n" aria-hidden="true">${s.passed ? CHECK : gate ? "!" : TEST_SVG}</span>
-       <span class="t" title="${esc(t.title)}">Level test</span><span class="tstate">${label}</span></button>`;
+    const gated = LEVELS.filter(([k]) => levels.lockedBy(k) === t).map(([, n]) => n);
+    const meta = st.passed ? (s.passScore ? `${s.passScore}/${t.size}` : "Passed") : gated.length ? `opens ${gated[0]}` : tries ? `${tries} ${tries === 1 ? "try" : "tries"}` : "";
+    return row(`test:${t.id}`, { icon: st.passed ? mark("solved", "Passed", true) : tries ? mark("started", "Not passed yet", true) : mark("", "Not taken", true),
+      label: "Level test", meta: `<span class="tstate">${meta}</span>`, title: t.title, on: testOpen && quiz.id === t.id, cls: `test-btn${st.passed ? " passed" : gated.length ? " required" : ""}` });
   };
-  const basicsRow = () => {
-    const set = DRILL_SETS.find((d) => d.level === BASICS);
-    if (!set) return "";
-    const done = set.drills.filter((d) => caseState(d.id).status === "solved").length;
-    const here = (mode === "picker" && pickerLevel === BASICS) || (mode === "case" && isDrill(current) && current.level === BASICS);
-    return `<button class="case-btn quiz-btn drill-btn basics-btn" type="button" data-drills="${BASICS}" ${here ? 'aria-current="true"' : ""}>
-       <span class="n" aria-hidden="true">101</span>
-       <span class="t">SQL Basics 101</span><span class="qscore">${done ? `${done}/${set.drills.length}` : "Optional"}</span></button>`;
-  };
-  nav.innerHTML = LEVELS.map(([lv, name]) => {
+  nav.innerHTML = LEVELS.map(([lv, name], i) => {
     const lock = levels.lockedBy(lv);
-    const head = `<h2 class="lvl-head">${name}${levels.passed(lv) ? '<span class="lvl-badge">Passed</span>' : ""}${lock ? `<span class="lvl-lock" title="Pass the ${esc(lock.title)} to open ${name}">${LOCK_SVG}</span>` : ""}</h2>`;
-    return `<div class="lvl${lock ? " is-locked" : ""}" data-level="${lv}">` + head + (lv === LEVELS[0][0] ? basicsRow() : "") +
-      CASES.filter((c) => c.level === lv).map((c) =>
-        `<button class="case-btn${lock ? " locked" : ""}" type="button" data-id="${c.id}" ${mode === "case" && current && c.id === current.id ? 'aria-current="true"' : ""} ${lock ? 'aria-disabled="true"' : ""}>
-           <span class="n">${c.id}</span><span class="t">${esc(c.title)}</span>${lock ? "<span></span>" : statusIcon(c.id)}</button>`).join("") +
-      drillRow(lv, lock) + testRow(lv, lock) + "</div>";
+    const st = levelStats(lv);
+    const open = !lock && isOpen(lv);
+    const [chip, cls] = lock ? [`0 of ${st.cases.length}`, ""] : st.passed ? ["Passed", "pass"] : st.finished ? ["Done", "pass"] : st.touched ? ["In progress", "now"] : [`0 of ${st.cases.length}`, ""];
+    const head = `<h2><button type="button" class="lvl-head" data-k="level:${lv}" ${lock ? (lockedLevel === lv ? 'aria-current="true"' : "") : `aria-expanded="${open}"`} ${lock ? `title="Pass the ${esc(lock.title)} to open ${name}"` : ""}>
+        ${name}${lock ? `<span class="lvl-lock">${LOCK_SVG}<span class="sr">(locked)</span></span>` : CARET}<span class="lvl-st ${cls}">${chip}</span></button></h2>
+      <div class="lvl-bar${st.finished ? " ok" : ""}" role="progressbar" aria-label="${name} progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${st.pct}"><i style="width:${st.pct}%"></i></div>`;
+    let rows = "";
+    if (open) {
+      const basics = i === 0 ? levelDrills(BASICS) : [];
+      if (basics.length) {
+        const n = solvedIn(basics);
+        rows += row(`drills:${BASICS}`, { icon: countMark(n, basics.length, true), label: "SQL Basics 101", meta: n ? `${n}/${basics.length}` : "optional", on: drillsOpen(BASICS) });
+      }
+      rows += st.cases.map((c) => row(`case:${c.id}`, { icon: caseMark(c.id), label: `<span class="n">${c.id}</span> ${esc(c.title)}`, title: c.title, on: mode === "case" && current?.id === c.id })).join("");
+      if (st.drills.length) rows += row(`drills:${lv}`, { icon: countMark(st.drilled, st.drills.length, true), label: "Drills", meta: `${st.drilled}/${st.drills.length}`, on: drillsOpen(lv) });
+      if (hasCheckpoint(lv)) {
+        const { best, going } = st.cp;
+        rows += row(`checkpoint:${lv}`, { icon: best ? mark("solved", "Taken", true) : going ? mark("started", "Started", true) : mark("", "Not taken", true),
+          label: "Checkpoint quiz", meta: best ? `best ${best.best}/${best.size}` : "", on: here === lv && !testOpen && (mode === "quiz" || mode === "checkpoint") });
+      }
+      if (st.test) rows += testRow(lv, st);
+    } else if (!lock && st.finished) {
+      rows = row(`unfold:${lv}`, { icon: countMark(st.solved, st.cases.length), label: `${st.cases.length} cases`, meta: `${st.solved}/${st.cases.length}` }) + (st.test ? testRow(lv, st) : "");
+    }
+    return `<div class="lvl${lock ? " is-locked" : open ? " is-open" : ""}" data-level="${lv}">${head}${rows ? `<div class="lvl-items">${rows}</div>` : ""}</div>`;
   }).join("");
-  nav.querySelectorAll(".case-btn[data-id]").forEach((b) => b.addEventListener("click", () => openCase(b.dataset.id)));
-  nav.querySelectorAll(".case-btn[data-drills]").forEach((b) => b.addEventListener("click", () => openDrills(b.dataset.drills)));
-  nav.querySelectorAll(".case-btn[data-test]").forEach((b) => b.addEventListener("click", () => openTest(b.dataset.test)));
-  const sel = $("case-select");
-  const lockedOpt = (lv) => (levels.lockedBy(lv) ? " disabled" : "");
-  sel.innerHTML = LEVELS.map(([lv, name]) => {
-    const lockTxt = levels.lockedBy(lv) ? " (locked)" : "";
-    const opts = CASES.filter((c) => c.level === lv).map((c) => `<option value="${c.id}"${lockedOpt(lv)}>${c.id}. ${esc(c.title)}${lockTxt || (caseState(c.id).status === "solved" ? " (solved)" : "")}</option>`)
-      .concat(DRILL_SETS.some((d) => d.level === lv) ? [`<option value="drills-${lv}"${lockedOpt(lv)}>${name} drills${lockTxt}</option>`] : [])
-      .concat(practicePool(lv).length ? [`<option value="practice-${lv}"${lockedOpt(lv)}>${name} fresh practice${lockTxt}</option>`] : [])
-      .concat(QUIZZES.filter((q) => q.level === lv).map((q) => `<option value="quiz-${q.id}"${lockedOpt(lv)}>${esc(q.title)}${lockTxt}</option>`))
-      .concat(levels.testFor(lv) ? [`<option value="${levels.testFor(lv).id}"${lockedOpt(lv)}>${esc(levels.testFor(lv).title)}${levels.passed(lv) ? " (passed)" : lockTxt}</option>`] : []);
-    if (lv === LEVELS[0][0] && DRILL_SETS.some((d) => d.level === BASICS)) opts.unshift(`<option value="drills-${BASICS}">SQL Basics 101 (optional)</option>`);
-    return `<optgroup label="${name}">${opts.join("")}</optgroup>`;
-  }).join("") + (isDrill(current) ? `<option value="${current.id}">Drill: ${esc(current.title)}</option>` : "");
-  if (inQuiz) sel.value = quiz.id.startsWith("test-") || quiz.id.startsWith("practice-") ? quiz.id : `quiz-${quiz.id}`;
-  else if (mode === "picker") sel.value = `drills-${pickerLevel}`;
-  else if (current) sel.value = current.id;
-  const solved = CASES.filter((c) => caseState(c.id).status === "solved").length;
+  if (focused) nav.querySelector(`[data-k="${CSS.escape(focused)}"]`)?.focus({ preventScroll: true });
+
+  const solved = solvedIn(CASES);
   $("progress-text").textContent = `${solved} of ${CASES.length} solved`;
   $("progress-bar").style.width = `${(100 * solved) / CASES.length}%`;
   motion.glide(nav, nav.querySelector('.case-btn[aria-current="true"]'), "nav", "nav-ind");
-  if (!$("quiz-menu").hidden) renderQuizMenu();
   if (pendingUnlock.length) {
     const opened = pendingUnlock; pendingUnlock = [];
     requestAnimationFrame(() => opened.forEach((lv, i) => motion.unlock(nav.querySelector(`.lvl[data-level="${lv}"]`), i * 160)));
@@ -154,69 +190,100 @@ function renderNav() {
   }
 }
 
-/* ---------------- quizzes menu (top bar) ---------------- */
-function renderQuizMenu() {
-  const menu = $("quiz-menu");
-  const groups = LEVELS.map(([lv, name]) => {
-    const qs = QUIZZES.filter((q) => q.level === lv);
-    const lock = levels.lockedBy(lv);
-    if (!qs.length) {
-      return lock ? `<div class="qm-group"><h4>${name}</h4><p class="qm-note">${LOCK_SVG}Opens after the ${esc(lock.title)}</p></div>`
-        : `<div class="qm-group"><h4>${name}</h4><p class="qm-note">Quizzes for this level are on the way.</p></div>`;
-    }
-    const pool = practicePool(lv);
-    const seen = Object.keys(progress.practiceSeen?.[lv] || {}).filter((k) => pool.some((x) => x.key === k)).length;
-    const pbest = progress.quizzes?.[`practice-${lv}`]?.last;
-    const fresh = `<button type="button" role="menuitem" class="qm-item fresh" data-practice="${lv}" ${lock ? "disabled" : ""} ${quiz?.active && quiz.id === `practice-${lv}` ? 'aria-current="true"' : ""}>
-        <span class="ic">${SPARK_SVG}</span><span class="t">Fresh practice<small>6 questions you haven't seen yet · seen ${seen} of ${pool.length}</small></span>
-        <span class="s${pbest == null ? " none" : ""}">${pbest == null ? "–" : `${pbest}/6`}</span></button>`;
-    return `<div class="qm-group"><h4>${name}${lock ? `<span class="qm-locked">${LOCK_SVG}Opens after the ${esc(lock.title)}</span>` : ""}</h4>` + fresh + '<p class="qm-sub">Fixed sets</p>' + qs.map((q, i) => {
-      const best = progress.quizzes?.[q.id]?.best;
-      const here = quiz?.active && quiz.id === q.id;
-      return `<button type="button" role="menuitem" class="qm-item" data-quiz="${q.id}" ${lock ? "disabled" : ""} ${here ? 'aria-current="true"' : ""}>
-        <span class="ic">${i + 1}</span><span class="t">${esc(q.title)}<small>${esc(q.questions.slice(0, 3).map((x) => x.concept).join(" · "))}</small></span>
-        <span class="s${best == null ? " none" : ""}">${best == null ? "–" : `${best}/${q.questions.length}`}</span></button>`
-        + (progress.generated?.[q.id] || []).map((g) => {
-          const gb = progress.quizzes?.[g.id]?.best;
-          const when = new Date(g.at).toLocaleDateString(undefined, { month: "short", day: "numeric" });
-          return `<button type="button" role="menuitem" class="qm-item gen" data-quiz="${g.id}" ${lock ? "disabled" : ""} ${quiz?.active && quiz.id === g.id ? 'aria-current="true"' : ""}>
-            <span class="ic">↳</span><span class="t">New set<small>Written ${esc(when)} · ${g.questions.length} questions</small></span>
-            <span class="s${gb == null ? " none" : ""}">${gb == null ? "–" : `${gb}/${g.questions.length}`}</span></button>`;
-        }).join("");
-    }).join("") + "</div>";
-  });
-  menu.innerHTML = groups.join("") + '<p class="qm-foot">Practice quizzes: retake any time. They don\'t unlock anything; each level\'s test does.</p>';
-  menu.querySelectorAll(".qm-item[data-quiz]").forEach((b) => b.addEventListener("click", () => { setQuizMenu(false); openQuiz(b.dataset.quiz); }));
-  menu.querySelectorAll(".qm-item[data-practice]").forEach((b) => b.addEventListener("click", () => { setQuizMenu(false); openPractice(b.dataset.practice); }));
+function setFold(lv, open) {
+  foldChoice[lv] = open;
+  renderNav();
+  if (open) motion.rise($("cases-nav").querySelectorAll(`.lvl[data-level="${lv}"] .case-btn`), { y: -4, dur: 320, stagger: 25 });
 }
-function setQuizMenu(open, { focus = false } = {}) {
-  const btn = $("quiz-menu-btn"), menu = $("quiz-menu");
-  if (open === !menu.hidden) return;
+/** On phones the path is a drawer under the top bar. */
+function setPath(open) {
+  const btn = $("path-btn");
+  if (open === (btn.getAttribute("aria-expanded") === "true")) return;
   btn.setAttribute("aria-expanded", String(open));
-  if (open) {
-    renderQuizMenu();
-    menu.hidden = false;
-    motion.menuIn(menu);
-    if (focus) menu.querySelector(".qm-item:not([disabled])")?.focus({ preventScroll: true });
-  } else {
-    motion.menuOut(menu).then(() => { if (btn.getAttribute("aria-expanded") === "false") menu.hidden = true; });
-  }
+  document.body.classList.toggle("path-open", open);
+  $("work").inert = open; document.querySelector(".side").inert = open; // keep focus and taps in the drawer
+  if (!open) return;
+  renderNav(); // places the highlight, now that the list is on screen
+  const nav = $("cases-nav");
+  motion.rise([nav], { y: -8, dur: 260 });
+  const at = nav.querySelector('[aria-current="true"]') || nav.querySelector("button");
+  at?.focus({ preventScroll: true });
+  at?.scrollIntoView({ block: "nearest" });
 }
-function setupQuizMenu() {
-  const btn = $("quiz-menu-btn"), menu = $("quiz-menu");
-  btn.addEventListener("click", (e) => setQuizMenu(menu.hidden, { focus: e.detail === 0 }));
-  document.addEventListener("pointerdown", (e) => { if (!menu.hidden && !e.target.closest(".qnav")) setQuizMenu(false); });
-  document.addEventListener("keydown", (e) => {
-    if (menu.hidden) return;
-    if (e.key === "Escape") { setQuizMenu(false); btn.focus(); return; }
-    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
-      const items = [...menu.querySelectorAll(".qm-item:not([disabled])")];
-      if (!items.length) return;
-      e.preventDefault();
-      const i = items.indexOf(document.activeElement);
-      items[(i + (e.key === "ArrowDown" ? 1 : -1) + items.length) % items.length].focus();
+function setupPath() {
+  const nav = $("cases-nav"), btn = $("path-btn");
+  nav.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-k]");
+    if (!b) return;
+    const [kind, id] = b.dataset.k.split(":");
+    if (kind === "unfold") {
+      setFold(id, true);
+      nav.querySelector(`[data-k="level:${id}"]`).focus({ preventScroll: true });
+      return;
     }
+    if (kind === "level" && !levels.lockedBy(id)) { setFold(id, b.getAttribute("aria-expanded") !== "true"); return; }
+    setPath(false);
+    ({ level: showLocked, case: openCase, drills: openDrills, checkpoint: openCheckpoint, test: openTest })[kind](id);
   });
+  btn.addEventListener("click", () => setPath(btn.getAttribute("aria-expanded") !== "true"));
+  document.addEventListener("pointerdown", (e) => { if (!e.target.closest("#cases-nav, #path-btn")) setPath(false); });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && document.body.classList.contains("path-open")) { setPath(false); btn.focus(); } });
+  matchMedia("(max-width: 820px)").addEventListener("change", () => { setPath(false); renderNav(); });
+}
+
+/* ---------------- checkpoint quiz page ---------------- */
+/** What to do next in a level: an unsolved case, then the test, then the next level. */
+function upNext(level) {
+  const c = levelCases(level).find((x) => caseState(x.id).status !== "solved");
+  const t = levels.testFor(level);
+  const needTest = t && !levels.passed(level);
+  const gated = needTest ? LEVELS.filter(([k]) => levels.lockedBy(k) === t).map(([, n]) => n) : [];
+  const opens = gated.length ? ` Pass ${t.pass_mark} of ${t.size} to open ${gated.join(" and ")}.` : "";
+  if (c) return { text: `Finish case ${c.id}, ${c.title}${needTest ? `, then take the level test.${opens}` : "."}`, label: `Open case ${c.id}`, go: () => openCase(c.id) };
+  if (needTest) return { text: `Every case here is solved. Take the level test.${opens}`, label: "Go to the level test", go: () => openTest(t.id) };
+  const after = LEVELS[LEVELS.findIndex(([k]) => k === level) + 1];
+  const first = after && levelCases(after[0]).find((x) => caseState(x.id).status !== "solved");
+  return first ? { text: `${levelName(level)} is finished. ${after[1]} picks up from here.`, label: `Open case ${first.id}`, go: () => openCase(first.id) } : null;
+}
+function openCheckpoint(level) {
+  if (!hasCheckpoint(level)) return;
+  if (levels.lockedBy(level)) { showLocked(level); return; }
+  setMode("checkpoint");
+  checkpointLevel = level;
+  history.replaceState(null, "", `#checkpoint-${level}`);
+  const name = levelName(level);
+  const pool = practicePool(level);
+  const seen = pool.filter((x) => progress.practiceSeen?.[level]?.[x.key]).length;
+  const saved = progress.sessions?.[`practice-${level}`];
+  const going = saved?.keys?.every((k) => pool.some((x) => x.key === k)) ? saved : null;
+  const last = progress.quizzes?.[`practice-${level}`];
+  const next = upNext(level);
+  const setRow = (q, n, title, note = "") => {
+    const best = progress.quizzes?.[q.id]?.best;
+    const tag = progress.sessions?.[q.id] ? '<span class="ds-st">In progress</span>' : best != null ? `<span class="ds-st done">Best ${best}/${q.questions.length}</span>` : "";
+    return `<li><button type="button" class="ds-row" data-quiz="${esc(q.id)}"><span class="n">${n}</span><span class="t">${esc(title)}${note ? ` <small>${esc(note)}</small>` : ""}</span>${tag}<span class="go" aria-hidden="true">Open →</span></button></li>`;
+  };
+  const card = $("quiz-card");
+  card.innerHTML = `
+    <div class="tags"><span class="tag case">Checkpoint quiz</span><span class="tag lvl-${level}">${name}</span></div>
+    <h1>Check your ${name} skills</h1>
+    <p class="prompt">Six quick questions on this level's ideas. Each start draws ones you haven't seen yet. It's practice, so take it as often as you like: only the level test opens the next level.</p>
+    <div class="q-actions"><button type="button" class="next-btn" id="cp-start">${going ? `Continue at question ${going.qi + 1} of ${going.keys.length}` : "Start 6 questions"}</button></div>
+    <p class="q-best">You've seen ${seen} of ${pool.length} questions${last?.last != null ? `. Last score: ${last.last} of 6, best: ${last.best} of 6` : ""}.</p>
+    <div class="cp-grid">
+      <section class="drill-set"><div class="ds-head"><h2>Quiz sets</h2></div>
+        <p class="ds-intro">The same six questions each time. Finish one, and the tutor can write new questions like it.</p>
+        <ol class="ds-list">${QUIZZES.filter((q) => q.level === level).map((q, i) => setRow(q, i + 1, q.title)
+          + (progress.generated?.[q.id] || []).map((g) => setRow(g, "↳", "Tutor-written set", new Date(g.at).toLocaleDateString(undefined, { month: "short", day: "numeric" }))).join("")).join("")}</ol></section>
+      ${next ? `<section class="drill-set cp-next"><div class="ds-head"><h2>Up next</h2></div><p class="ds-intro">${esc(next.text)}</p>
+        <div class="q-actions"><button type="button" class="ghost" id="cp-next">${esc(next.label)}</button></div></section>` : ""}
+    </div>`;
+  $("cp-start").addEventListener("click", () => openPractice(level, { go: true }));
+  $("cp-next")?.addEventListener("click", () => next.go());
+  card.querySelectorAll("[data-quiz]").forEach((b) => b.addEventListener("click", () => openQuiz(b.dataset.quiz)));
+  renderNav();
+  window.scrollTo(0, 0);
+  if (booted) motion.switchIn();
 }
 
 /* ---------------- brief ---------------- */
@@ -255,16 +322,17 @@ function setMode(m) {
   const card = m !== "case";
   if (m !== "quiz") quiz?.stop();
   if (m !== "picker") pickerLevel = null;
+  checkpointLevel = null; lockedLevel = null;
   $("quiz-card").hidden = !card;
   $("brief").hidden = card;
-  const offText = m === "quiz"
+  const offText = m === "quiz" || m === "checkpoint"
     ? "Hints and the tutor are off during quizzes and tests, so the score shows what you know. Afterward, each question links to the case that teaches it, where they're back on."
     : m === "locked" ? "Hints and the tutor open along with the level."
     : "Pick a drill to start. Hints and the tutor can help inside every drill.";
   document.querySelectorAll(".off-note").forEach((n) => { n.hidden = !card; n.textContent = offText; });
   document.querySelectorAll(".help-body").forEach((b) => { b.hidden = card; });
-  $("editor-panel").hidden = m === "picker" || m === "locked";
-  $("results").hidden = m === "picker" || m === "locked";
+  $("editor-panel").hidden = card;
+  $("results").hidden = card;
 }
 
 function openDrills(level) {
@@ -326,14 +394,14 @@ const WORK_STEPS = (drill) => [
     body: "Hints unlock one level at a time: a <b>Nudge</b>, then the <b>Structure</b>, then a <b>Skeleton</b> with blanks. None of them write your finished query." },
 ];
 const BIG_STEPS = [
-  { target: ["#cases-nav", "#case-select"], title: "Four levels",
-    body: "<b>Foundations</b>, <b>Bridge</b>, <b>Core</b> and <b>Advanced</b>. Each level adds new SQL ideas, all on the same messy support data." },
-  { target: '#cases-nav [data-drills="foundations"]', title: "Drills for repetition",
+  { target: ["#cases-nav", "#path-btn"], before: () => setFold("foundations", true), title: "Your learning path",
+    body: "Four levels: <b>Foundations</b>, <b>Bridge</b>, <b>Core</b> and <b>Advanced</b>. Each lists what to do in order, and its bar fills as you go. Click a level's name to fold or unfold it." },
+  { target: '#cases-nav [data-k="drills:foundations"]', title: "Drills for repetition",
     body: "Short exercises on one skill at a time. Come back to them whenever an idea needs more practice." },
+  { target: '#cases-nav [data-k="checkpoint:foundations"]', title: "Checkpoint quizzes",
+    body: "Six quick questions on the level's ideas, new ones each time. The tutor can write you more, and the app checks every answer before you see it." },
   { target: "#cases-nav .test-btn", title: "Level tests open the next level",
     body: "Each level ends with a 6-question test. Get 5 right to open the next level. Locked levels show a lock until then." },
-  { target: "#quiz-menu-btn", title: "Practice quizzes",
-    body: "Short quizzes on each level's ideas, fresh practice sets, and new questions the tutor writes for you. The app checks every question before you see it." },
   { target: ".side", before: () => selectTab("tutor"), title: "Your AI tutor",
     body: "Ask about the case, an error or any SQL idea. The tutor sees your query and answers one step at a time. Ask it to \"show me\" for a small picture." },
   { target: ".topbar .progress", title: "Track your progress",
@@ -431,6 +499,7 @@ function showLocked(level) {
   const lock = levels.lockedBy(level);
   if (!lock) return;
   setMode("locked");
+  lockedLevel = level;
   const names = LEVELS.filter(([k]) => levels.lockedBy(k) === lock).map(([, n]) => n);
   const opens = names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}` : names[0];
   const inside = CASES.filter((c) => c.level === level);
@@ -441,9 +510,9 @@ function showLocked(level) {
     <p class="prompt">Pass the ${esc(lock.title)} (${lock.pass_mark} of ${lock.size} right) to open ${opens}. The ${esc(levelName(lock.level))} cases, drills and quizzes stay open while you practice.</p>
     <ul class="lock-list">${inside.map((c) => `<li><span class="n">${c.id}</span>${esc(c.title)}</li>`).join("")}</ul>
     <div class="q-actions"><button type="button" class="next-btn" id="lk-test">Take the ${esc(lock.title)}</button>
-      <button type="button" class="ghost" id="lk-quiz">Practice quizzes first</button></div>`;
+      ${hasCheckpoint(lock.level) ? '<button type="button" class="ghost" id="lk-quiz">Practice first</button>' : ""}</div>`;
   $("lk-test").addEventListener("click", () => openTest(lock.id));
-  $("lk-quiz").addEventListener("click", () => setQuizMenu(true, { focus: true }));
+  $("lk-quiz")?.addEventListener("click", () => openCheckpoint(lock.level));
   renderNav();
   window.scrollTo(0, 0);
   if (booted) motion.switchIn();
@@ -499,7 +568,7 @@ function practicePool(level) {
   return [...QUIZZES, ...POOLS].filter((q) => q.level === level)
     .flatMap((qz) => qz.questions.map((question, index) => ({ question, key: `${qz.id}:${index}`, origin: { quizId: qz.id, index } })));
 }
-function openPractice(level, { fresh = false } = {}) {
+function openPractice(level, { fresh = false, go = false } = {}) {
   const pool = practicePool(level);
   if (!pool.length) return;
   if (levels.lockedBy(level)) { showLocked(level); return; }
@@ -517,7 +586,7 @@ function openPractice(level, { fresh = false } = {}) {
   quiz.start({ id, kind: "practice", level, title: `${name} practice`,
     intro: `Six questions drawn from all ${pool.length} ${name} practice questions, starting with ones you haven't seen. Each start is a new set.`,
     questions: picked.map((x) => x.question), keys: picked.map((x) => x.key), origins: picked.map((x) => x.origin) },
-  { resume: resuming ? saved : null });
+  { resume: resuming ? saved : null, go });
   history.replaceState(null, "", `#practice-${level}`);
   renderNav();
   window.scrollTo(0, 0);
@@ -532,7 +601,7 @@ async function makeVariants(base) {
   if (!src || making) return;
   if (!account.user) { account.openAuth("signin"); return; }
   making = true;
-  setMode("quiz"); quiz.stop(); $("editor-panel").hidden = true; $("results").hidden = true;
+  setMode("quiz"); quiz.stop(); checkpointLevel = src.level; renderNav();
   const card = $("quiz-card");
   card.innerHTML = `
     <div class="tags"><span class="tag case">New set</span><span class="tag lvl-${src.level}">${esc(src.title)}</span></div>
@@ -1020,18 +1089,9 @@ async function main() {
   for (const [btn, key] of [["toggle-returns", "hideReturns"], ["toggle-tables", "hideTables"]]) {
     $(btn).addEventListener("click", () => { settings()[key] = !settings()[key]; saveProgress(); renderScaffolding(); });
   }
-  $("case-select").addEventListener("change", (e) => {
-    const v = e.target.value;
-    if (v.startsWith("test-")) openTest(v);
-    else if (v.startsWith("practice-")) openPractice(v.slice(9));
-    else if (v.startsWith("quiz-")) openQuiz(v.slice(5));
-    else if (v.startsWith("drills-")) openDrills(v.slice(7));
-    else openCase(v);
-  });
-
   buildEditor();
   setupCheckin();
-  setupQuizMenu();
+  setupPath();
   const dbReady = initDb(); // the biggest wait (the database engine); start it first
   dbReady.catch(() => {});
   let allQuizzes, config;
@@ -1060,6 +1120,7 @@ async function main() {
     sync: Boolean(config.sync),
     onSynced: () => { renderNav(); tutor?.render(); },
     getPlace: () => mode === "quiz" ? ([...QUIZZES, ...TESTS, ...genSets()].find((q) => q.id === quiz.id)?.title || (quiz.id?.startsWith("practice-") ? `${levelName(quiz.id.slice(9))} practice` : "A quiz"))
+      : mode === "checkpoint" ? `${levelName(checkpointLevel)} checkpoint quiz`
       : mode === "locked" ? "A locked level"
       : mode === "picker" ? (pickerLevel === BASICS ? levelName(BASICS) : `${levelName(pickerLevel)} drills`)
       : current ? `${isDrill(current) ? "Drill" : `Case ${current.id}`}: ${current.title}` : "The workspace",
@@ -1152,9 +1213,11 @@ async function main() {
   const drillsHash = (location.hash.match(/#drills-([a-z]+)/) || [])[1];
   const testHash = (location.hash.match(/#(test-[a-z]+)/) || [])[1];
   const practiceHash = (location.hash.match(/#practice-([a-z]+)/) || [])[1];
+  const checkpointHash = (location.hash.match(/#checkpoint-([a-z]+)/) || [])[1];
   openCase(drillHash || fromHash || (findItem(progress.last) ? progress.last : CASES[0].id));
   if (testHash) openTest(testHash);
   else if (practiceHash) openPractice(practiceHash);
+  else if (checkpointHash) openCheckpoint(checkpointHash);
   else if (quizHash) openQuiz(quizHash);
   else if (drillsHash) openDrills(drillsHash);
   selectTab("hints");
@@ -1183,7 +1246,9 @@ addEventListener("hashchange", () => {
   const dlv = (location.hash.match(/#drills-([a-z]+)/) || [])[1];
   const tid = (location.hash.match(/#(test-[a-z]+)/) || [])[1];
   const plv = (location.hash.match(/#practice-([a-z]+)/) || [])[1];
-  if (plv) { if (!(quiz?.active && quiz.id === `practice-${plv}`)) openPractice(plv); }
+  const clv = (location.hash.match(/#checkpoint-([a-z]+)/) || [])[1];
+  if (clv) { if (mode !== "checkpoint" || checkpointLevel !== clv) openCheckpoint(clv); }
+  else if (plv) { if (!(quiz?.active && quiz.id === `practice-${plv}`)) openPractice(plv); }
   else if (tid) { if (!(quiz?.active && quiz.id === tid)) openTest(tid); }
   else if (did) { if (current?.id !== did || mode !== "case") openCase(did); }
   else if (dlv) { if (mode !== "picker" || pickerLevel !== dlv) openDrills(dlv); }

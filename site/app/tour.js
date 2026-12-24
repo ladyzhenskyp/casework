@@ -1,6 +1,6 @@
 // Guided tour: a spotlight that glides from one part of the page to the next,
 // with a short card explaining each part. Plain DOM and CSS transitions, no
-// library. Skipped steps: a target that isn't on screen (the case list on a
+// library. Skipped steps: a target that isn't on screen (the path on a
 // phone, say) is passed over, or replaced by its first visible alternative.
 //
 // A step: { target: "selector" | ["selector", ...] | null, title, body,

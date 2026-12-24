@@ -136,12 +136,13 @@ export function createQuiz({ getProgress, save, onLeave, openCase, showEditor, o
   let resumed = false;  // this run was picked back up after a refresh
   let finished = false; // the score is recorded as soon as the last question is answered
   /** Start a quiz, or pick one back up where it was left (after a refresh or a new deploy). */
-  function start(qz, { resume = null } = {}) {
+  function start(qz, { resume = null, go = false } = {}) {
     quiz = qz; qi = -1; answers = []; picked = null; outcome = null; resumed = false; finished = false;
     if (resume && resume.qi >= 0 && resume.qi < qz.questions.length) {
       qi = resume.qi; answers = (resume.answers || []).slice(0, qz.questions.length); resumed = true;
       if (qz.questions.every((_, i) => answers[i])) finishOnce(); // all answered before the refresh: record it now
     }
+    if (go && qi === -1 && isPractice()) { practice.begin(quiz); qi = 0; persist(); save(); } // straight to question 1
     render();
   }
 

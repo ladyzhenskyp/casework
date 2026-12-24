@@ -23,7 +23,7 @@ export function rise(els, { y = 8, x = 0, dur = 420, stagger = 60, delay = 0, ma
 export function entrance() {
   if (still()) return;
   rise(document.querySelectorAll(".topbar > :not(.logo)"), { y: -4, dur: 420, stagger: 50 });
-  rise(document.querySelectorAll("#cases-nav h2, #cases-nav .case-btn"), { x: -10, y: 0, dur: 520, stagger: 40, delay: 120, max: 18 });
+  rise(document.querySelectorAll("#cases-nav .nav-ind, #cases-nav .lvl"), { x: -10, y: 0, dur: 520, stagger: 90, delay: 120 });
   rise(document.querySelectorAll(".work > section"), { y: 14, dur: 620, stagger: 120, delay: 180 });
   rise([document.querySelector(".side")], { x: 12, y: 0, dur: 620, delay: 320 });
 }
@@ -72,19 +72,6 @@ export function glide(container, target, key, cls) {
 /** Panels inside the side bar when switching tabs. */
 export function tabIn(panel, direction) {
   rise([panel], { x: 10 * direction, y: 0, dur: 220 });
-}
-
-/** The Quizzes menu: drops in from its button, items following just behind. */
-export function menuIn(menu) {
-  if (still()) return;
-  menu.animate([{ opacity: 0, transform: "translateY(-8px) scale(.97)" }, { opacity: 1, transform: "none" }],
-    { duration: 280, easing: EASE });
-  rise(menu.querySelectorAll(".qm-group"), { y: 6, dur: 340, stagger: 45, delay: 40 });
-}
-export function menuOut(menu) {
-  if (still()) return Promise.resolve();
-  return menu.animate([{ opacity: 1, transform: "none" }, { opacity: 0, transform: "translateY(-6px) scale(.98)" }],
-    { duration: 170, easing: "cubic-bezier(.4,0,1,1)" }).finished.catch(() => {});
 }
 
 /** A level that just opened: its lock lifts and its rows warm up one by one. */
