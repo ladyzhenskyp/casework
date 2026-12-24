@@ -139,16 +139,31 @@ p{margin:0}
 .win-bar{display:flex;align-items:center;gap:14px;height:46px;padding:0 16px;border-bottom:1px solid var(--line);background:var(--cream)}
 .lights{display:flex;gap:7px}.lights i{width:11px;height:11px;border-radius:50%;background:var(--blush-2)}
 .url{flex:1;max-width:420px;margin-inline:auto;height:28px;border-radius:8px;background:#fff;border:1px solid var(--line);font-family:var(--mono);font-size:12px;color:var(--mocha);display:flex;align-items:center;justify-content:center}
-.app{display:grid;grid-template-columns:230px minmax(0,1fr) 300px;min-height:560px}
-.side{border-right:1px solid var(--line);padding:18px 12px;background:#FDF9F6}
-.side h4{margin:0 8px 10px;font-size:11px;font-weight:600;color:var(--mocha);letter-spacing:.04em;text-transform:uppercase}
-.case-link{display:flex;align-items:center;gap:10px;padding:8px;border-radius:8px;font-size:13.5px;color:var(--cocoa)}
-.case-link .n{font-family:var(--mono);font-size:11.5px;color:var(--mocha);width:20px}
-.case-link .st{margin-left:auto;width:16px;height:16px;border-radius:50%;border:1.5px solid var(--nude);flex:none;display:grid;place-items:center}
-.case-link .st.done{background:var(--ok);border-color:var(--ok)}
-.case-link .st.done svg{width:9px;height:9px}
-.case-link .st.part{border-color:var(--rose);background:conic-gradient(var(--rose) 0 50%,transparent 0)}
-.case-link.on{background:var(--blush);font-weight:600}
+.app{display:grid;grid-template-columns:262px minmax(0,1fr) 290px;min-height:560px}
+.side{border-right:1px solid var(--line);padding:12px 9px;background:#FDF9F6}
+/* learning path: same look as the real side bar in app/app.css */
+.p-ex{font-size:11.5px;color:var(--mocha);padding:0 11px 7px}
+.p-lvl{border:1px solid transparent;border-radius:10px;padding:7px 6px;margin-bottom:4px}
+.p-lvl.open{background:#fff;border-color:var(--line)}
+.p-head{display:flex;align-items:center;gap:6px;padding:0 5px;font-size:13px;font-weight:650;color:var(--cocoa)}
+.p-car{width:10px;height:10px;color:var(--mocha)}
+.p-chip{margin-left:auto;font:600 10.5px var(--mono);border-radius:5px;padding:2px 6px;background:#E5F0E8;color:var(--ok)}
+.p-chip.now{background:var(--blush);color:var(--wine)}
+.p-bar{height:5px;border-radius:3px;background:#F1E7E3;margin:7px 5px 4px;overflow:hidden}
+.p-bar b{display:block;width:100%;height:100%;border-radius:3px;background:var(--ok)}
+.p-bar.now b{width:66.67%;background:var(--wine)}
+.p-row{display:grid;grid-template-columns:16px minmax(0,1fr) auto;gap:8px;align-items:center;padding:5px;border-radius:7px;font-size:12.5px;color:var(--cocoa)}
+.p-row .t{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.p-row .n,.p-row .m{font-family:var(--mono);font-size:11px;color:var(--mocha)}
+.p-row .st{position:relative;width:15px;height:15px;border-radius:50%;border:1.5px solid var(--nude);display:grid;place-items:center;overflow:hidden}
+.p-row .st.sq{border-radius:4px}
+.p-row .st svg{width:9px;height:9px}
+.p-row .st.done{background:var(--ok);border-color:var(--ok)}
+.p-row .st.part{border-color:var(--rose);background:linear-gradient(90deg,var(--rose) 50%,transparent 0)}
+.p-row.on{background:var(--blush);color:var(--wine);font-weight:600}
+/* case 15's mark: an empty ring with the solved mark on top, which pops in when the result matches */
+.st15{position:relative;width:15px;height:15px}
+.st15 .st{position:absolute;inset:0}
 .main{display:grid;grid-template-rows:auto auto 1fr;min-width:0}
 .brief{padding:20px 24px 16px;border-bottom:1px solid var(--line)}
 .brief .tags{display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap}
@@ -163,6 +178,10 @@ p{margin:0}
 .code{display:grid;grid-template-columns:38px minmax(0,1fr);overflow-x:auto}
 .gutter{color:#A27B76;text-align:right;padding-right:12px;user-select:none}
 .code pre{margin:0;white-space:pre}
+.code.narrow{display:none}
+/* whenever the editor is too narrow for the long lines, show the shorter ones */
+.main{container-type:inline-size}
+@container (max-width:585px){.code.wide{display:none}.code.narrow{display:grid}}
 .k{color:#F49AAA}.s{color:#E8C4A4}.f{color:#F7D5CC}.c{color:#BC958E;font-style:italic}.nn{color:#F0B79F}
 .caret{display:inline-block;width:7px;height:15px;background:var(--rose);vertical-align:-3px;animation:blink 1s steps(1) infinite}
 @keyframes blink{50%{opacity:0}}
@@ -182,11 +201,9 @@ table.grid tr:last-child td{border-bottom:0}
 .at-logo{display:inline-flex;align-items:center;gap:7px;font-family:"Unbounded",var(--sans);font-weight:600;font-size:13px;color:var(--on-stage)}
 .at-logo svg{width:17px;height:17px}
 .at-dom{color:#C9A39C;padding-left:16px;border-left:1px solid rgba(251,234,230,.14)}
-.at-q{color:var(--on-stage)}
 .at-prog{margin-left:auto;display:inline-flex;align-items:center;gap:10px;color:#C9A39C}
-.at-prog i{width:120px;height:5px;border-radius:3px;background:rgba(251,234,230,.14);overflow:hidden}.at-prog b{display:block;width:50%;height:100%;background:var(--rose)}
+.at-prog i{width:120px;height:5px;border-radius:3px;background:rgba(251,234,230,.14);overflow:hidden}.at-prog b{display:block;width:90%;height:100%;background:var(--rose)}
 .at-fb{border:1px solid rgba(251,234,230,.25);border-radius:7px;padding:5px 11px;font-weight:600;color:var(--on-stage)}
-.at-av{width:24px;height:24px;border-radius:50%;background:var(--rose);color:var(--stage);display:grid;place-items:center;font-weight:700;font-size:11.5px}
 .ed-act{display:inline-flex;align-items:center;gap:8px}
 .reset{border:1px solid rgba(251,234,230,.18);border-radius:7px;padding:6px 10px;font:500 12px var(--sans);color:#D9B3AC}
 .run kbd{font:600 10px var(--mono);background:rgba(31,8,14,.14);border-radius:4px;padding:2px 5px;margin-left:2px}
@@ -272,6 +289,7 @@ table.grid tr:last-child td{border-bottom:0}
 .case-row .t span{display:block;font-weight:400;font-size:14.5px;color:var(--mocha);letter-spacing:0}
 .case-row .sk{font-family:var(--mono);font-size:12.5px;color:var(--mocha)}
 .lvl{justify-self:end;font-size:12px;font-weight:600;padding:5px 11px;border-radius:6px}
+.lvl.l0{border:1px dashed var(--nude);color:var(--mocha)}
 .lvl.l1{background:var(--cream);border:1px solid var(--line);color:var(--mocha)}
 .lvl.lb{background:#F3E6DD;color:var(--cocoa)}
 .lvl.l2{background:var(--blush);color:var(--wine)}
@@ -293,7 +311,7 @@ table.grid tr:last-child td{border-bottom:0}
 
 /* ---------- responsive ---------- */
 @media (max-width:1080px){
-  .app{grid-template-columns:200px minmax(0,1fr)}
+  .app{grid-template-columns:240px minmax(0,1fr)}
   .wpanel{display:none}
   .at-dom,.at-fb{display:none}
 }
@@ -310,12 +328,18 @@ table.grid tr:last-child td{border-bottom:0}
 @media (max-width:640px){
   body{font-size:16px}
   .app{grid-template-columns:minmax(0,1fr)}
-  .side{display:none}
+  /* phones: the path shrinks to the open level's progress card */
+  .side{padding:12px 10px;border-right:0;border-bottom:1px solid var(--line)}
+  .p-lvl:not(.open),.p-lvl.open .p-row,.p-car{display:none}
+  .p-lvl.open{margin:0;padding:10px 8px}
+  .app-top{display:none}
+  .editor{font-size:12.5px;line-height:1.65}
+  .nav .cta-pill{height:40px;padding:0 14px;white-space:nowrap}
+  .nav .cta-pill svg{display:none}
   .scene-note{display:none}
   .legend{margin-top:300px}
   .btn{height:48px;padding:0 20px;font-size:15px}
   .win-bar .url{display:none}
-  .at-q,.at-prog i{display:none}
   .ed-act .reset,.run kbd{display:none}
 }
 @media (prefers-reduced-motion:reduce){
@@ -391,18 +415,39 @@ table.grid tr:last-child td{border-bottom:0}
         <div class="win-bar"><div class="lights"><i></i><i></i><i></i></div><div class="url">/app/#case-15</div></div>
         <div class="app-top" aria-hidden="true">
           <span class="at-logo"><svg viewBox="0 0 24 24" fill="none"><path d="M12 1 22 7v10l-10 6L2 17V7z" fill="#7A1F31" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M12 1v22M2 7l20 10M22 7 2 17" stroke="#E59AA6" stroke-width="1" opacity=".85"/></svg>casework</span>
-          <span class="at-dom">Support operations</span><span class="at-q">Quizzes ▾</span>
-          <span class="at-prog">10 of 20 solved <i><b></b></i></span><span class="at-fb">Feedback</span><span class="at-av">T</span>
+          <span class="at-dom">Support operations</span>
+          <span class="at-prog"><span id="p-count">18 of 20 solved</span> <i><b id="p-total"></b></i></span><span class="at-fb">Feedback</span>
         </div>
         <div class="app">
-          <aside class="side" aria-label="Case list">
-            <h4>Advanced</h4>
-            <div class="case-link"><span class="n">10</span>Customers on the wrong clock<span class="st done"><svg viewBox="0 0 10 10" fill="none"><path d="M2 5.2 4.2 7.4 8 3" stroke="#fff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span></div>
-            <div class="case-link"><span class="n">11</span>Why the syncs failed<span class="st done"><svg viewBox="0 0 10 10" fill="none"><path d="M2 5.2 4.2 7.4 8 3" stroke="#fff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span></div>
-            <div class="case-link"><span class="n">12</span>Still stuck after retries<span class="st done"><svg viewBox="0 0 10 10" fill="none"><path d="M2 5.2 4.2 7.4 8 3" stroke="#fff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span></div>
-            <div class="case-link"><span class="n">13</span>Came back within a week<span class="st part"></span></div>
-            <div class="case-link"><span class="n">14</span>Satisfaction you can trust<span class="st"></span></div>
-            <div class="case-link on"><span class="n">15</span>The real SLA report<span class="st"></span></div>
+          <aside class="side" aria-label="Learning path, with example progress">
+            <div class="p-ex">Example progress</div>
+            <div class="p-lvl">
+              <div class="p-head">Foundations<svg class="p-car" viewBox="0 0 10 10" fill="none"><path d="M3.5 2 6.5 5 3.5 8" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="p-chip">Passed</span></div>
+              <div class="p-bar"><b></b></div>
+              <div class="p-row"><span class="st done"><svg viewBox="0 0 10 10" fill="none"><path d="M2 5.2 4.2 7.4 8 3" stroke="#fff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="t">4 cases</span><span class="m">4/4</span></div>
+              <div class="p-row"><span class="st done sq"><svg viewBox="0 0 10 10" fill="none"><path d="M2 5.2 4.2 7.4 8 3" stroke="#fff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="t">Level test</span><span class="m">5/6</span></div>
+            </div>
+            <div class="p-lvl">
+              <div class="p-head">Bridge<svg class="p-car" viewBox="0 0 10 10" fill="none"><path d="M3.5 2 6.5 5 3.5 8" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="p-chip">Passed</span></div>
+              <div class="p-bar"><b></b></div>
+              <div class="p-row"><span class="st done"><svg viewBox="0 0 10 10" fill="none"><path d="M2 5.2 4.2 7.4 8 3" stroke="#fff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="t">5 cases</span><span class="m">5/5</span></div>
+              <div class="p-row"><span class="st done sq"><svg viewBox="0 0 10 10" fill="none"><path d="M2 5.2 4.2 7.4 8 3" stroke="#fff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="t">Level test</span><span class="m">6/6</span></div>
+            </div>
+            <div class="p-lvl">
+              <div class="p-head">Core<svg class="p-car" viewBox="0 0 10 10" fill="none"><path d="M3.5 2 6.5 5 3.5 8" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="p-chip">Done</span></div>
+              <div class="p-bar"><b></b></div>
+              <div class="p-row"><span class="st done"><svg viewBox="0 0 10 10" fill="none"><path d="M2 5.2 4.2 7.4 8 3" stroke="#fff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="t">5 cases</span><span class="m">5/5</span></div>
+            </div>
+            <div class="p-lvl open">
+              <div class="p-head">Advanced<svg class="p-car" viewBox="0 0 10 10" fill="none"><path d="M2 3.5 5 6.5 8 3.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="p-chip now">In progress</span></div>
+              <div class="p-bar now"><b id="p-adv"></b></div>
+              <div class="p-row"><span class="st done"><svg viewBox="0 0 10 10" fill="none"><path d="M2 5.2 4.2 7.4 8 3" stroke="#fff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="t"><span class="n">10</span> Customers on the wrong clock</span></div>
+              <div class="p-row"><span class="st done"><svg viewBox="0 0 10 10" fill="none"><path d="M2 5.2 4.2 7.4 8 3" stroke="#fff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="t"><span class="n">11</span> Why the syncs failed</span></div>
+              <div class="p-row"><span class="st done"><svg viewBox="0 0 10 10" fill="none"><path d="M2 5.2 4.2 7.4 8 3" stroke="#fff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="t"><span class="n">12</span> Still stuck after retries</span></div>
+              <div class="p-row"><span class="st part"></span><span class="t"><span class="n">13</span> Came back within a week</span></div>
+              <div class="p-row"><span class="st"></span><span class="t"><span class="n">14</span> Satisfaction you can trust</span></div>
+              <div class="p-row on"><span class="st15"><span class="st"></span><span class="st done" id="st15"><svg viewBox="0 0 10 10" fill="none"><path d="M2 5.2 4.2 7.4 8 3" stroke="#fff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span></span><span class="t"><span class="n">15</span> The real SLA report</span></div>
+            </div>
           </aside>
 
           <div class="main">
@@ -413,7 +458,8 @@ table.grid tr:last-child td{border-bottom:0}
             </div>
             <div class="editor">
               <div class="ed-top"><span>query.sql</span><span class="ed-act"><span class="reset">Reset</span><button class="run" type="button" tabindex="-1"><svg viewBox="0 0 10 10"><path d="M2 1l7 4-7 4z" fill="currentColor"/></svg>Run <kbd>Ctrl Enter</kbd></button></span></div>
-              <div class="code"><div class="gutter" id="gut"></div><pre id="sql"></pre></div>
+              <div class="code wide"><div class="gutter"></div><pre></pre></div>
+              <div class="code narrow"><div class="gutter"></div><pre></pre></div>
             </div>
             <div class="results">
               <div class="res-top"><span class="status" id="status"><svg viewBox="0 0 12 12" fill="none"><path d="M2.5 6.3 5 8.8 9.5 3.6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><span id="status-t">Match</span></span><span class="res-sum">All 3 rows match the answer key.</span><span class="ms">41 ms</span></div>
@@ -512,6 +558,7 @@ table.grid tr:last-child td{border-bottom:0}
         <p>One support operations database, ordered the way the skills build: single-table lookups first, a bridge that adds one new idea at a time, then time math and events, then reconciling systems that disagree. Short drills and quizzes sit alongside for practice.</p>
       </div>
       <div class="cases">
+        <a class="case-row" id="basics" href="/app/#drills-basics"><span class="no">101</span><span class="t">SQL Basics 101<span>Optional. Four tiny drills if your SQL is new or rusty.</span></span><span class="sk">SELECT, WHERE, ORDER BY</span><span class="lvl l0">Warm-up</span></a>
         <a class="case-row" id="case-01" href="/app/#case-01"><span class="no">01</span><span class="t">Today&#39;s urgent queue<span>Every urgent ticket still waiting, oldest first.</span></span><span class="sk">SELECT, WHERE, IN</span><span class="lvl l1">Foundations</span></a>
         <a class="case-row" id="case-02" href="/app/#case-02"><span class="no">02</span><span class="t">Tickets owned by people who left<span>Open tickets assigned to agents who already left.</span></span><span class="sk">JOIN, IS NOT NULL, date_diff</span><span class="lvl l1">Foundations</span></a>
         <a class="case-row" id="case-03" href="/app/#case-03"><span class="no">03</span><span class="t">What are customers writing in about?<span>The top five topics, once the labels are cleaned.</span></span><span class="sk">lower, trim, replace</span><span class="lvl l1">Foundations</span></a>
@@ -582,9 +629,40 @@ table.grid tr:last-child td{border-bottom:0}
     '<span class="k">FROM</span> judged <span class="k">WHERE</span> dashboard_met &lt;&gt; real_met',
     '<span class="k">GROUP BY</span> <span class="nn">1</span>;'
   ];
-  var pre = document.getElementById('sql'), gut = document.getElementById('gut');
-  pre.innerHTML = SQL.map(function(l){ return '<span class="ln">'+l+'</span>'; }).join('\n') + '<span class="caret"></span>';
-  gut.innerHTML = SQL.map(function(_,i){ return i+1; }).join('<br>');
+  // The same query in shorter lines, so a narrow editor never scrolls it sideways
+  var SQL_NARROW = [
+    '<span class="k">WITH</span> judged <span class="k">AS</span> (',
+    '  <span class="c">-- both verdicts, per ticket</span>',
+    '  <span class="k">SELECT</span> t.ticket_id, t.channel,',
+    '    fa.first_type,',
+    '    fa.minutes &lt;=',
+    '      hd.first_response_minutes',
+    '      <span class="k">AS</span> dashboard_met,',
+    '    fh.minutes &lt;=',
+    '      crm.first_response_minutes',
+    '      <span class="k">AS</span> real_met',
+    '  <span class="k">FROM</span> tickets t',
+    '  <span class="c">-- joins to events, orgs,</span>',
+    '  <span class="c">-- customers, sla_policies</span>',
+    ')',
+    '<span class="k">SELECT</span> <span class="k">CASE</span>',
+    '  <span class="k">WHEN</span> channel = <span class="s">\'phone\'</span>',
+    '    <span class="k">THEN</span> <span class="s">\'timezone_shift\'</span>',
+    '  <span class="k">WHEN</span> first_type = <span class="s">\'auto_reply\'</span>',
+    '    <span class="k">THEN</span> <span class="s">\'auto_reply_counted\'</span>',
+    '  <span class="k">ELSE</span> <span class="s">\'wrong_plan_tier\'</span>',
+    '  <span class="k">END</span> <span class="k">AS</span> likely_cause,',
+    '  <span class="f">count</span>(*) <span class="k">AS</span> tickets',
+    '<span class="k">FROM</span> judged',
+    '<span class="k">WHERE</span> dashboard_met &lt;&gt; real_met',
+    '<span class="k">GROUP BY</span> <span class="nn">1</span>;'
+  ];
+  function drawSql(box, sql){
+    box.querySelector('pre').innerHTML = sql.map(function(l){ return '<span class="ln">'+l+'</span>'; }).join('\n') + '<span class="caret"></span>';
+    box.querySelector('.gutter').innerHTML = sql.map(function(_,i){ return i+1; }).join('<br>');
+  }
+  var codeWide = document.querySelector('.code.wide'), codeNarrow = document.querySelector('.code.narrow');
+  drawSql(codeWide, SQL); drawSql(codeNarrow, SQL_NARROW);
 
   /* ---------------- hint ladder demo ---------------- */
   var lbtn = document.getElementById('ladder-btn');
@@ -778,13 +856,23 @@ table.grid tr:last-child td{border-bottom:0}
 
   // workspace: window rises, query types, rows stream, check passes
   gsap.from('#win', {y:60, opacity:.2, duration:1.2, ease:'expo.out', scrollTrigger:{trigger:'#win', start:'top 90%'}});
-  var lines = pre.querySelectorAll('.ln'), rowsEl = document.querySelectorAll('#rows tr'), st = document.getElementById('status');
+  var wideLn = codeWide.querySelectorAll('.ln'), narrowLn = codeNarrow.querySelectorAll('.ln'), rowsEl = document.querySelectorAll('#rows tr'), st = document.getElementById('status');
   var run = gsap.timeline({paused:true});
-  run.set(lines, {opacity:0}).set(rowsEl, {opacity:0}).set(st, {opacity:0})
-     .to(lines, {opacity:1, duration:.05, stagger:.13})
+  var pCount = document.getElementById('p-count'), solved = {n:17};
+  run.set([wideLn, narrowLn, rowsEl, st], {opacity:0}).set('#st15', {scale:0})
+     .set('#p-adv', {width:'50%'}).set('#p-total', {width:'85%'})
+     .addLabel('type')
+     .to(wideLn, {opacity:1, duration:.05, stagger:{amount:1.6}}, 'type')
+     .to(narrowLn, {opacity:1, duration:.05, stagger:{amount:1.6}}, 'type')
      .to('.run', {scale:.92, duration:.1, yoyo:true, repeat:1}, '+=.2')
      .fromTo(rowsEl, {opacity:0, y:6}, {opacity:1, y:0, stagger:.08, duration:.4, ease:'expo.out'}, '+=.15')
-     .fromTo(st, {opacity:0, scale:.9}, {opacity:1, scale:1, duration:.4, ease:'expo.out'}, '+=.05');
+     .fromTo(st, {opacity:0, scale:.9}, {opacity:1, scale:1, duration:.4, ease:'expo.out'}, '+=.05')
+     // the match solves case 15: its mark pops in and the progress moves up
+     .addLabel('solved', '<.1')
+     .to('#st15', {scale:1, duration:.45, ease:'back.out(2.2)'}, 'solved')
+     .to('#p-adv', {width:'66.67%', duration:.6, ease:'expo.out'}, 'solved')
+     .to('#p-total', {width:'90%', duration:.6, ease:'expo.out'}, 'solved')
+     .to(solved, {n:18, duration:.1, ease:'none', onUpdate:function(){ pCount.textContent = Math.round(solved.n)+' of 20 solved'; }}, 'solved');
   run.progress(1); // visible by default
   ScrollTrigger.create({trigger:'#win', start:'top 65%', once:true, onEnter:function(){ run.progress(0).play(); }});
 
