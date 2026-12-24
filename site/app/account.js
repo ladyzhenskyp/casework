@@ -59,6 +59,7 @@ export function mergeProgress(local, server) {
   out.checkins = { ...(local.checkins || {}), ...(server.checkins || {}) };
   out.settings = { ...(local.settings || {}), ...(server.settings || {}) };
   out.last = local.last || server.last || null;
+  out.places = { ...(server.places || {}), ...(local.places || {}) }; // the last case open in each subject
   return out;
 }
 

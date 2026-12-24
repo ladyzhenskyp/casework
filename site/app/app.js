@@ -13,19 +13,43 @@ import { createAccount } from "./account.js";
 import { createLevels } from "./levels.js";
 import { runTour } from "./tour.js";
 
-const TABLES = ["customers", "helpdesk_orgs", "tickets", "ticket_events", "agents", "sla_policies", "csat_responses", "integration_sync_log"];
-const SYSTEMS = [
-  ["CRM", ["customers"]],
-  ["Helpdesk", ["helpdesk_orgs", "tickets", "ticket_events", "agents", "sla_policies"]],
-  ["Survey tool", ["csat_responses"]],
-  ["Integration", ["integration_sync_log"]],
-];
+// Each subject has its own cases, tables and solved count. The SQL levels are shared:
+// a level test passed in Support Operations opens that level in both. Drills, quizzes
+// and tests exist only in Support Operations so far.
+const SUPPORT = "support";
+const SUBJECTS = {
+  support: { name: "Support Operations", note: "Tickets, response times and plan syncs", dir: "",
+    systems: [
+      ["CRM", ["customers"]],
+      ["Helpdesk", ["helpdesk_orgs", "tickets", "ticket_events", "agents", "sla_policies"]],
+      ["Survey tool", ["csat_responses"]],
+      ["Integration", ["integration_sync_log"]],
+    ] },
+  pe: { name: "Private Equity", note: "Investors, fund cash flows and valuations", dir: "private_equity/",
+    systems: [
+      ["Accounting", ["funds", "commitments", "transactions"]],
+      ["Investor portal", ["investors", "call_notices"]],
+      ["Portfolio tracker", ["holdings", "valuations"]],
+      ["Rates feed", ["fx_rates"]],
+    ],
+    words: [
+      ["Commitment", "the total an investor promises to a fund."],
+      ["Capital call", "the fund asking for part of that promise."],
+      ["Contribution", "the money the investor pays in."],
+      ["Distribution", "money the fund pays back to the investor."],
+      ["Holding", "one fund's stake in one company."],
+      ["Fair value", "what a holding is worth on a given date."],
+    ] },
+};
+const tablesOf = (s) => SUBJECTS[s].systems.flatMap(([, tables]) => tables);
 const LEVELS = [["foundations", "Foundations"], ["bridge", "Bridge"], ["core", "Core"], ["advanced", "Advanced"]];
 const MAX_ROWS_SHOWN = 500;
 const STORE_KEY = "casework.progress.v1";
 const $ = (id) => document.getElementById(id);
 
-let CASES = [];
+let ALL_CASES = [];   // every subject's cases
+let CASES = [];       // the open subject's cases
+let subject = SUPPORT;
 let current = null;
 let conn = null;
 let view = null;
@@ -41,7 +65,8 @@ const DRILLS = {}; // drill id -> drill (drills work like small cases)
 let mode = "case"; // case | quiz | picker | checkpoint | locked
 let booted = false; // after the first load, switching items animates
 let pickerLevel = null;
-const findItem = (id) => CASES.find((c) => c.id === id) || DRILLS[id];
+const findItem = (id) => ALL_CASES.find((c) => c.id === id) || DRILLS[id];
+const subjectOf = (item) => item?.subject || SUPPORT; // drills belong to Support Operations
 const isDrill = (item) => item?.kind === "drill";
 let quiz = null; // quiz controller; quiz.active while a quiz or test is open
 let levels = null; // level tests and locks (levels.js)
@@ -66,11 +91,65 @@ const progress = loadProgress();
 const settings = () => (progress.settings ||= { hideReturns: false, hideTables: false });
 const caseState = (id) => (progress.cases[id] ||= { status: "new", hints: 0, query: null });
 
+/* ---------------- subjects (the menu in the top bar; a switch in the path on phones) ---------------- */
+const subjectCases = (s) => ALL_CASES.filter((c) => subjectOf(c) === s);
+const solvedText = (s) => `${solvedIn(subjectCases(s))} of ${subjectCases(s).length}`;
+
+/** Make a subject the open one: its cases, path and tables. Doesn't open a case by itself. */
+function useSubject(s) {
+  if (s === subject && CASES.length) return;
+  subject = s;
+  CASES = subjectCases(s);
+  for (const k of Object.keys(foldChoice)) delete foldChoice[k];
+  lastHere = null;
+  showTables(s);
+}
+/** Switch from the menu: back to the case you left in that subject, or its first one. */
+function switchSubject(s) {
+  if (s === subject) return;
+  const place = progress.places?.[s];
+  openCase(subjectOf(findItem(place)) === s && findItem(place) ? place : subjectCases(s)[0].id);
+}
+function renderSubjects() {
+  $("subject-name").textContent = SUBJECTS[subject].name;
+  $("subject-list").innerHTML = Object.entries(SUBJECTS).map(([k, s]) =>
+    `<button type="button" class="subj" data-s="${k}" ${k === subject ? 'aria-current="true"' : ""}>
+      <span class="tk" aria-hidden="true">${k === subject ? TICK : ""}</span><b>${s.name}</b><span class="ct">${solvedText(k)}<span class="sr"> solved</span></span><small>${s.note}</small></button>`).join("");
+}
+function setSubjectMenu(open) {
+  $("subject-pop").hidden = !open;
+  $("subject-btn").setAttribute("aria-expanded", String(open));
+  if (open) { renderSubjects(); motion.rise([$("subject-pop")], { y: -6, dur: 220 }); }
+}
+function setupSubjects() {
+  const box = $("subject"), btn = $("subject-btn"), pop = $("subject-pop");
+  const shown = () => !pop.hidden;
+  btn.addEventListener("click", () => setSubjectMenu(!shown()));
+  pop.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-s]");
+    if (!b) return;
+    setSubjectMenu(false);
+    btn.focus({ preventScroll: true });
+    switchSubject(b.dataset.s);
+  });
+  document.addEventListener("pointerdown", (e) => { if (shown() && !box.contains(e.target)) setSubjectMenu(false); });
+  box.addEventListener("focusout", (e) => { if (shown() && e.relatedTarget && !box.contains(e.relatedTarget)) setSubjectMenu(false); });
+  box.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && shown()) { setSubjectMenu(false); btn.focus(); return; }
+    if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+    e.preventDefault();
+    if (!shown()) setSubjectMenu(true);
+    const items = [...pop.querySelectorAll(".subj")], at = items.indexOf(document.activeElement);
+    items[at < 0 ? 0 : (at + (e.key === "ArrowDown" ? 1 : -1) + items.length) % items.length].focus();
+  });
+}
+
 /* ---------------- learning path (side bar; a drawer on phones) ---------------- */
 // Each level lists what to do in order: cases, drills, checkpoint quiz, level test.
 // Finished levels fold to a summary, locked ones to a heading, so the level
 // you're on gets the room. Clicking a heading folds or unfolds its level.
 const CHECK = '<svg viewBox="0 0 10 10" fill="none" aria-hidden="true"><path d="M2 5.2 4.2 7.4 8 3" stroke="#fff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const TICK = '<svg viewBox="0 0 16 16" fill="none"><path d="m3.5 8.4 3 3 6-6.6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const CARET = '<svg class="lvl-caret" viewBox="0 0 10 10" fill="none" aria-hidden="true"><path d="M2.5 3.8 5 6.3l2.5-2.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const foldChoice = {};      // level -> true (open) or false (folded), when the learner chose
 let lastHere = null;        // the level of the open item, to notice when it changes
@@ -90,12 +169,14 @@ function caseMark(id) {
 const countMark = (done, total, square) => (done >= total ? mark("solved", "Done", square) : done ? mark("started", "Started", square) : mark("", "Not started", square));
 
 const levelCases = (lv) => CASES.filter((c) => c.level === lv);
-const levelDrills = (lv) => DRILL_SETS.filter((d) => d.level === lv).flatMap((d) => d.drills);
+const levelDrills = (lv) => (subject === SUPPORT ? DRILL_SETS.filter((d) => d.level === lv).flatMap((d) => d.drills) : []);
 const solvedIn = (items) => items.filter((x) => caseState(x.id).status === "solved").length;
-const hasCheckpoint = (lv) => practicePool(lv).length > 0;
+const hasCheckpoint = (lv) => subject === SUPPORT && practicePool(lv).length > 0;
+const levelTest = (lv) => (subject === SUPPORT ? levels.testFor(lv) : null);
 
 /** Every practice set taken in a level: its fixed quizzes, tutor-written sets and mixed practice. */
 function checkpointState(lv) {
+  if (!hasCheckpoint(lv)) return { best: null, going: false };
   const sets = QUIZZES.filter((q) => q.level === lv);
   const all = [...sets, ...sets.flatMap((q) => progress.generated?.[q.id] || [])].map((q) => ({ id: q.id, size: q.questions.length }));
   all.push({ id: `practice-${lv}`, size: 6 });
@@ -106,14 +187,14 @@ function checkpointState(lv) {
 
 /** Progress through a level, each case and each other step counting the same. Basics 101 is optional and never counts. */
 function levelStats(lv) {
-  const cases = levelCases(lv), drills = levelDrills(lv), test = levels.testFor(lv);
+  const cases = levelCases(lv), drills = levelDrills(lv), test = levelTest(lv);
   const solved = solvedIn(cases), drilled = solvedIn(drills), cp = checkpointState(lv);
-  const passed = levels.passed(lv);
+  const passed = Boolean(test) && levels.passed(lv);
   const steps = cases.length + (drills.length ? 1 : 0) + (hasCheckpoint(lv) ? 1 : 0) + (test ? 1 : 0);
   const done = solved + (drills.length ? drilled / drills.length : 0) + (hasCheckpoint(lv) && cp.best ? 1 : 0) + (passed ? 1 : 0);
   return { cases, drills, test, solved, drilled, cp, passed,
     pct: steps ? Math.round((100 * done) / steps) : 0,
-    touched: done > 0 || cp.going || levels.started(lv) || Boolean(test && levels.tries(test.id)),
+    touched: done > 0 || cp.going || [...cases, ...drills].some((x) => caseState(x.id).status !== "new") || Boolean(test && levels.tries(test.id)),
     finished: test ? passed : cases.length > 0 && solved === cases.length };
 }
 
@@ -148,7 +229,9 @@ function renderNav() {
     return row(`test:${t.id}`, { icon: st.passed ? mark("solved", "Passed", true) : tries ? mark("started", "Not passed yet", true) : mark("", "Not taken", true),
       label: "Level test", meta: `<span class="tstate">${meta}</span>`, title: t.title, on: testOpen && quiz.id === t.id, cls: `test-btn${st.passed ? " passed" : gated.length ? " required" : ""}` });
   };
-  nav.innerHTML = LEVELS.map(([lv, name], i) => {
+  const subjects = `<div class="subj-seg" role="group" aria-label="Subject">${Object.entries(SUBJECTS).map(([k, s]) =>
+    `<button type="button" data-k="subject:${k}" aria-pressed="${k === subject}">${s.name}<small>${solvedText(k)}<span class="sr"> solved</span></small></button>`).join("")}</div>`;
+  nav.innerHTML = subjects + LEVELS.map(([lv, name], i) => {
     const lock = levels.lockedBy(lv);
     const st = levelStats(lv);
     const open = !lock && isOpen(lv);
@@ -178,6 +261,7 @@ function renderNav() {
   }).join("");
   if (focused) nav.querySelector(`[data-k="${CSS.escape(focused)}"]`)?.focus({ preventScroll: true });
 
+  renderSubjects();
   const solved = solvedIn(CASES);
   $("progress-text").textContent = `${solved} of ${CASES.length} solved`;
   $("progress-bar").style.width = `${(100 * solved) / CASES.length}%`;
@@ -222,6 +306,7 @@ function setupPath() {
       return;
     }
     if (kind === "level" && !levels.lockedBy(id)) { setFold(id, b.getAttribute("aria-expanded") !== "true"); return; }
+    if (kind === "subject") { switchSubject(id); return; } // the drawer stays open, now showing that subject's path
     setPath(false);
     ({ level: showLocked, case: openCase, drills: openDrills, checkpoint: openCheckpoint, test: openTest })[kind](id);
   });
@@ -246,7 +331,8 @@ function upNext(level) {
   return first ? { text: `${levelName(level)} is finished. ${after[1]} picks up from here.`, label: `Open case ${first.id}`, go: () => openCase(first.id) } : null;
 }
 function openCheckpoint(level) {
-  if (!hasCheckpoint(level)) return;
+  if (!practicePool(level).length) return;
+  useSubject(SUPPORT);
   if (levels.lockedBy(level)) { showLocked(level); return; }
   setMode("checkpoint");
   checkpointLevel = level;
@@ -338,6 +424,7 @@ function setMode(m) {
 function openDrills(level) {
   const sets = DRILL_SETS.filter((d) => d.level === level);
   if (!sets.length) return;
+  useSubject(SUPPORT);
   if (levels.lockedBy(level)) { showLocked(level); return; }
   setMode("picker");
   pickerLevel = level;
@@ -396,6 +483,8 @@ const WORK_STEPS = (drill) => [
 const BIG_STEPS = [
   { target: ["#cases-nav", "#path-btn"], before: () => setFold("foundations", true), title: "Your learning path",
     body: "Four levels: <b>Foundations</b>, <b>Bridge</b>, <b>Core</b> and <b>Advanced</b>. Each lists what to do in order, and its bar fills as you go. Click a level's name to fold or unfold it." },
+  { target: "#subject-btn", title: "Two subjects",
+    body: "Switch between <b>Support Operations</b> and <b>Private Equity</b> here. Each has its own cases and solved count, and a level you pass opens in both." },
   { target: '#cases-nav [data-k="drills:foundations"]', title: "Drills for repetition",
     body: "Short exercises on one skill at a time. Come back to them whenever an idea needs more practice." },
   { target: '#cases-nav [data-k="checkpoint:foundations"]', title: "Checkpoint quizzes",
@@ -414,7 +503,8 @@ function startTour(steps) {
   runTour(steps, { label: "Casework tour", onDone: () => { selectTab("hints"); saveProgress(); } });
 }
 function tourFromCase() {
-  if (mode !== "case" || current?.id !== CASES[0].id) openCase(CASES[0].id);
+  const first = subjectCases(SUPPORT)[0].id;
+  if (mode !== "case" || current?.id !== first) openCase(first);
   settings().tourNext = null;
   setTimeout(() => startTour([...WORK_STEPS(false), ...BIG_STEPS,
     { target: null, title: "You're ready", body: "Start with <b>Today's urgent queue</b>. Read the brief, write a query and press Run. Good luck!", next: "Let's go" }]), 450);
@@ -507,10 +597,10 @@ function showLocked(level) {
   card.innerHTML = `
     <div class="tags"><span class="tag case">${LOCK_SVG.replace("<svg", '<svg class="tag-ic"')}Locked</span><span class="tag lvl-${level}">${levelName(level)}</span></div>
     <h1>${levelName(level)} opens after the ${esc(lock.title)}</h1>
-    <p class="prompt">Pass the ${esc(lock.title)} (${lock.pass_mark} of ${lock.size} right) to open ${opens}. The ${esc(levelName(lock.level))} cases, drills and quizzes stay open while you practice.</p>
+    <p class="prompt">Pass the ${esc(lock.title)} (${lock.pass_mark} of ${lock.size} right) to open ${opens}. ${subject === SUPPORT ? `The ${esc(levelName(lock.level))} cases, drills and quizzes stay open while you practice.` : `The test is in ${SUBJECTS.support.name}, and passing it opens the level in both subjects.`}</p>
     <ul class="lock-list">${inside.map((c) => `<li><span class="n">${c.id}</span>${esc(c.title)}</li>`).join("")}</ul>
     <div class="q-actions"><button type="button" class="next-btn" id="lk-test">Take the ${esc(lock.title)}</button>
-      ${hasCheckpoint(lock.level) ? '<button type="button" class="ghost" id="lk-quiz">Practice first</button>' : ""}</div>`;
+      ${practicePool(lock.level).length ? '<button type="button" class="ghost" id="lk-quiz">Practice first</button>' : ""}</div>`;
   $("lk-test").addEventListener("click", () => openTest(lock.id));
   $("lk-quiz")?.addEventListener("click", () => openCheckpoint(lock.level));
   renderNav();
@@ -533,6 +623,7 @@ async function writtenSet(test, gen) {
 async function openTest(id) {
   const t = TESTS.find((x) => x.id === id);
   if (!t) return;
+  useSubject(SUPPORT);
   if (levels.lockedBy(t.level)) { showLocked(t.level); return; }
   // A try left partway (a refresh, a new deploy) picks up where it was, with the same questions.
   const saved = progress.sessions?.[t.id];
@@ -553,6 +644,7 @@ async function openTestReview(id, idx) {
   const t = TESTS.find((x) => x.id === id);
   const attempt = levels.testState(id).attempts[idx];
   if (!t || !attempt) return;
+  useSubject(SUPPORT);
   const written = attempt.gen ? await writtenSet(t, attempt.gen) : null;
   setMode("quiz");
   quiz.review(t, idx, written);
@@ -571,6 +663,7 @@ function practicePool(level) {
 function openPractice(level, { fresh = false, go = false } = {}) {
   const pool = practicePool(level);
   if (!pool.length) return;
+  useSubject(SUPPORT);
   if (levels.lockedBy(level)) { showLocked(level); return; }
   const id = `practice-${level}`;
   const saved = fresh ? null : progress.sessions?.[id];
@@ -641,6 +734,7 @@ async function makeVariants(base) {
 function openQuiz(id) {
   const qz = QUIZZES.find((q) => q.id === id) || genSets().find((q) => q.id === id);
   if (!qz) return;
+  useSubject(SUPPORT);
   if (levels.lockedBy(qz.level)) { showLocked(qz.level); return; }
   setMode("quiz");
   quiz.start(qz, { resume: progress.sessions?.[qz.id] || null });
@@ -658,7 +752,7 @@ function quizEditor(show, question, done) {
   if (fixShown !== question) {
     fixShown = question;
     setEditor(question.broken);
-    resetResults(conn ? "Ready" : "Loading database", "Fix the query and run it. Your run is checked right away.");
+    resetResults(dbReady() ? "Ready" : "Loading database", "Fix the query and run it. Your run is checked right away.");
   }
 }
 
@@ -671,10 +765,13 @@ function target() {
 
 function openCase(id) {
   const item = findItem(id) || CASES[0];
+  useSubject(subjectOf(item));
   if (levels.lockedBy(item.level)) { showLocked(item.level); return; }
   setMode("case");
   current = item;
-  progress.last = current.id; saveProgress();
+  progress.last = current.id;
+  if (!isDrill(current)) (progress.places ||= {})[subject] = current.id; // where to come back to when switching subjects
+  saveProgress();
   history.replaceState(null, "", isDrill(current) ? `#drill-${current.id}` : `#case-${current.id}`);
   const lvl = levelName(current.level);
   const set = isDrill(current) ? DRILL_SETS.find((d) => d.id === current.set) : null;
@@ -691,8 +788,8 @@ function openCase(id) {
   renderNav();
   markUsedTables();
   tutor?.render();
-  resetResults(conn ? "Ready" : "Loading database",
-    conn ? "Run your query to see results. Each run is checked against the answer key." : "Getting the database ready in your browser. The first visit takes a few seconds; after that it's quicker. You can read the case and start writing meanwhile.");
+  resetResults(dbReady() ? "Ready" : "Loading database",
+    dbReady() ? "Run your query to see results. Each run is checked against the answer key." : "Getting the database ready in your browser. The first visit takes a few seconds; after that it's quicker. You can read the case and start writing meanwhile.");
   document.querySelector(".work").scrollTo?.(0, 0);
   window.scrollTo(0, 0);
   if (booted) motion.switchIn();
@@ -711,7 +808,7 @@ const highlight = HighlightStyle.define([
 const sqlConf = new Compartment();
 function sqlExtension() {
   const sch = {};
-  for (const [t, cols] of Object.entries(schema)) sch[t] = cols.map((c) => c.name);
+  for (const [t, cols] of Object.entries(schema)) if (tablesOf(subject).includes(t)) sch[t] = cols.map((c) => c.name);
   return sql({ dialect: PostgreSQL, schema: sch, upperCaseKeywords: true });
 }
 function buildEditor() {
@@ -762,19 +859,59 @@ async function initDb() {
   await db.instantiate(bundle.mainModule, bundle.pthreadWorker);
   URL.revokeObjectURL(workerUrl);
   await db.open({ query: { castBigIntToDouble: true, castDecimalToDouble: true } });
-  const c = await db.connect();
-  const buffers = await Promise.all(TABLES.map(async (t) => {
-    const res = await fetch(`/data/${t}.arrow`);
+  return db.connect();
+}
+
+const tableLoads = {};          // subject -> promise, so each subject's tables load once, when first opened
+const tablesIn = new Set();     // subjects whose tables are ready to query
+let engine = null;              // promise for the database engine
+const dbReady = () => Boolean(conn) && tablesIn.has(subject);
+async function fetchTables(s) {
+  const names = tablesOf(s);
+  const buffers = Promise.all(names.map(async (t) => {
+    const res = await fetch(`/data/${SUBJECTS[s].dir}${t}.arrow`);
     if (!res.ok) throw new Error(`Couldn't load the ${t} table (HTTP ${res.status})`);
     return new Uint8Array(await res.arrayBuffer());
   }));
-  for (let i = 0; i < TABLES.length; i++) await c.insertArrowFromIPCStream(buffers[i], { name: TABLES[i] });
+  const [c, data] = await Promise.all([engine, buffers]);
+  for (let i = 0; i < names.length; i++) {
+    await c.query(`DROP TABLE IF EXISTS ${names[i]}`); // a retry after a failed load starts clean
+    await c.insertArrowFromIPCStream(data[i], { name: names[i] });
+  }
   const cols = await c.query(`SELECT table_name, column_name, data_type FROM information_schema.columns WHERE table_schema = 'main' ORDER BY table_name, ordinal_position`);
-  const counts = {};
-  for (const t of TABLES) counts[t] = Number((await c.query(`SELECT count(*) AS n FROM ${t}`)).toArray()[0].n);
-  for (const r of cols.toArray()) (schema[r.table_name] ||= []).push({ name: r.column_name, type: r.data_type });
-  tableCounts = counts;
-  return c;
+  for (const t of names) {
+    tableCounts[t] = Number((await c.query(`SELECT count(*) AS n FROM ${t}`)).toArray()[0].n);
+    schema[t] = cols.toArray().filter((r) => r.table_name === t).map((r) => ({ name: r.column_name, type: r.data_type }));
+  }
+  tablesIn.add(s);
+}
+function loadTables(s) {
+  engine ||= initDb();
+  return (tableLoads[s] ||= fetchTables(s).catch((e) => { delete tableLoads[s]; throw e; }));
+}
+
+/** Point the editor, the Tables tab and the Run button at a subject's tables, loading them if needed. */
+async function showTables(s) {
+  const point = () => {
+    view.dispatch({ effects: sqlConf.reconfigure(sqlExtension()) });
+    renderSchema();
+    $("run-btn").disabled = !dbReady();
+  };
+  point();
+  if (dbReady()) return;
+  try {
+    await loadTables(s);
+    conn = await engine;
+    if (s !== subject) return; // switched away meanwhile
+    point();
+    if (!quiz?.active) resetResults("Ready", "Run your query to see results. Each run is checked against the answer key.");
+    else if (fixShown) resetResults("Ready", "Fix the query and run it. Your run is checked right away.");
+  } catch (e) {
+    if (s !== subject) return;
+    const p = $("status-pill"); p.className = "pill error"; p.textContent = "Couldn't load";
+    $("res-summary").textContent = "The database didn't load. Check your connection and refresh the page.";
+    $("diff").hidden = false; $("diff").innerHTML = `<div class="err">${esc(cleanError(e))}</div>`;
+  }
 }
 
 function columnKind(type) {
@@ -867,10 +1004,11 @@ function updateRunLabel() {
 
 let running = false;
 async function runQuery() {
-  if (!conn || running || !(current || quiz?.active) || !target()) return;
+  if (!dbReady() || running || !(current || quiz?.active) || !target()) return;
   const selection = selectedText().trim();
   const statements = splitStatements(selection || view.state.doc.toString());
   if (!statements.length) return;
+  const startedOn = current;
   running = true; $("run-btn").disabled = true;
   const p = $("status-pill");
   p.className = "pill pending"; p.textContent = "Running";
@@ -885,7 +1023,8 @@ async function runQuery() {
       break; // stop at the first error, like most SQL tools
     }
   }
-  running = false; $("run-btn").disabled = false;
+  running = false; $("run-btn").disabled = !dbReady();
+  if (startedOn !== current) return; // another case was opened while this ran
   showRuns(out, statements.length, Boolean(selection));
   if (quiz?.active) { if (checked) quiz.fixResult(checked.result); return; }
   lastRun[current.id] = describeRun(out, statements, Boolean(selection));
@@ -1044,11 +1183,13 @@ function setupCheckin() {
 /* ---------------- tables panel ---------------- */
 function renderSchema() {
   const counts = tableCounts;
-  $("schema").innerHTML = SYSTEMS.map(([sys, tables]) =>
+  const { systems, words } = SUBJECTS[subject];
+  const glossary = words ? `<details class="words"><summary>Words to know</summary><dl>${words.map(([w, m]) => `<div><dt>${w}</dt><dd>${m}</dd></div>`).join("")}</dl></details>` : "";
+  $("schema").innerHTML = glossary + (!tablesIn.has(subject) ? '<p class="panel-intro">Loading the tables.</p>' : systems.map(([sys, tables]) =>
     `<div class="sys"><h3>${sys}</h3>` + tables.map((t) =>
       `<details class="tbl" data-t="${t}"><summary>${t}<small>${(counts[t] ?? 0).toLocaleString()} rows</small></summary><ul>` +
       (schema[t] || []).map((c) => `<li><button type="button" data-col="${c.name}">${c.name}<span>${c.type.toLowerCase()}</span></button></li>`).join("") +
-      "</ul></details>").join("") + "</div>").join("");
+      "</ul></details>").join("") + "</div>").join(""));
   $("schema").querySelectorAll("button[data-col]").forEach((b) => b.addEventListener("click", () => insertAtCursor(b.dataset.col)));
   markUsedTables();
 }
@@ -1092,20 +1233,25 @@ async function main() {
   buildEditor();
   setupCheckin();
   setupPath();
-  const dbReady = initDb(); // the biggest wait (the database engine); start it first
-  dbReady.catch(() => {});
-  let allQuizzes, config;
-  [CASES, allQuizzes, DRILL_SETS, config] = await Promise.all([
+  setupSubjects();
+  // The database engine is the biggest wait, so start it first, with the tables this visit most likely needs.
+  const likely = (location.hash.match(/#(?:case|drill)-(\w+)/) || [])[1] || (location.hash ? "" : progress.last) || "";
+  loadTables(/^P\d+$/.test(likely) ? "pe" : SUPPORT).catch(() => {});
+  let supportCases, peCases, allQuizzes, config;
+  [supportCases, peCases, allQuizzes, DRILL_SETS, config] = await Promise.all([
     fetch("/cases.json").then((r) => r.json()),
+    fetch("/pe_cases.json").then((r) => r.json()),
     fetch("/quizzes.json").then((r) => (r.ok ? r.json() : [])).catch(() => []),
     fetch("/drills.json").then((r) => (r.ok ? r.json() : [])).catch(() => []),
     fetch("/api/config").then((r) => (r.ok ? r.json() : {})).catch(() => ({})),
   ]);
+  ALL_CASES = [...supportCases, ...peCases.map((c) => ({ ...c, subject: "pe" }))];
+  CASES = supportCases;
   QUIZZES = allQuizzes.filter((q) => !q.kind);
   TESTS = allQuizzes.filter((q) => q.kind === "test");
   POOLS = allQuizzes.filter((q) => q.kind === "pool");
   for (const set of DRILL_SETS) for (const d of set.drills) DRILLS[d.id] = d;
-  levels = createLevels({ levels: LEVELS, getProgress: () => progress, getCases: () => CASES, getDrills: () => Object.values(DRILLS), getTests: () => TESTS });
+  levels = createLevels({ levels: LEVELS, getProgress: () => progress, getCases: () => ALL_CASES, getDrills: () => Object.values(DRILLS), getTests: () => TESTS });
   levels.setLocks(config.levelLocks);
   tutorOn = Boolean(config.tutor);
   account = createAccount({
@@ -1214,7 +1360,8 @@ async function main() {
   const testHash = (location.hash.match(/#(test-[a-z]+)/) || [])[1];
   const practiceHash = (location.hash.match(/#practice-([a-z]+)/) || [])[1];
   const checkpointHash = (location.hash.match(/#checkpoint-([a-z]+)/) || [])[1];
-  openCase(drillHash || fromHash || (findItem(progress.last) ? progress.last : CASES[0].id));
+  CASES = []; // so the first case opened also sets up its subject
+  openCase(findItem(drillHash || fromHash)?.id || (findItem(progress.last) ? progress.last : supportCases[0].id));
   if (testHash) openTest(testHash);
   else if (practiceHash) openPractice(practiceHash);
   else if (checkpointHash) openCheckpoint(checkpointHash);
@@ -1225,19 +1372,7 @@ async function main() {
   motion.entrance();
   booted = true;
   if (account.user) setTimeout(() => { maybeWelcome(); maybeTourNext(); }, 700); // after the entrance settles
-  try {
-    conn = await dbReady;
-    view.dispatch({ effects: sqlConf.reconfigure(sqlExtension()) });
-    renderSchema();
-    $("run-btn").disabled = false;
-    if (!quiz?.active) resetResults("Ready", "Run your query to see results. Each run is checked against the answer key.");
-    else if (fixShown) resetResults("Ready", "Fix the query and run it. Your run is checked right away.");
-    window.__casework = { conn, CASES, readTable, compareResults, setQuery: (q) => setEditor(q) }; // for automated tests
-  } catch (e) {
-    const p = $("status-pill"); p.className = "pill error"; p.textContent = "Couldn't load";
-    $("res-summary").textContent = "The database didn't load. Check your connection and refresh the page.";
-    $("diff").hidden = false; $("diff").innerHTML = `<div class="err">${esc(cleanError(e))}</div>`;
-  }
+  window.__casework = { get conn() { return conn; }, CASES: ALL_CASES, loadTables, readTable, compareResults, setQuery: (q) => setEditor(q) }; // for automated tests
 }
 addEventListener("hashchange", () => {
   const id = (location.hash.match(/case-([A-Z]?\d+)/) || [])[1];

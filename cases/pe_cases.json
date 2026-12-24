@@ -1,0 +1,1358 @@
+[
+ {
+  "id": "P1",
+  "level": "foundations",
+  "title": "Calls due soon",
+  "rules": [
+   "Today is 2026-11-16. Include due dates from 2026-11-16 through 2026-11-30, both days included.",
+   "Leave out notices with the status 'cancelled'.",
+   "Sort by due_date, then by notice_id."
+  ],
+  "returns": [
+   "notice_id",
+   "fund_id",
+   "investor_id",
+   "amount_due",
+   "due_date"
+  ],
+  "ordered": true,
+  "tables": [
+   "call_notices"
+  ],
+  "skills": [
+   "SELECT",
+   "WHERE",
+   "dates",
+   "ORDER BY"
+  ],
+  "prompt": "The investor relations team is about to send reminders. List every capital call due in the next 14 days, so nobody is surprised by a request for money.",
+  "expected": {
+   "columns": [
+    "notice_id",
+    "fund_id",
+    "investor_id",
+    "amount_due",
+    "due_date"
+   ],
+   "rows": [
+    [
+     "N-0863",
+     "F08",
+     "INV-003",
+     1000000,
+     "2026-11-20"
+    ],
+    [
+     "N-0864",
+     "F08",
+     "INV-008",
+     150000,
+     "2026-11-20"
+    ],
+    [
+     "N-0867",
+     "F08",
+     "INV-029",
+     250000,
+     "2026-11-20"
+    ],
+    [
+     "N-0868",
+     "F08",
+     "INV-030",
+     500000,
+     "2026-11-20"
+    ],
+    [
+     "N-0869",
+     "F08",
+     "INV-032",
+     250000,
+     "2026-11-20"
+    ],
+    [
+     "N-0870",
+     "F08",
+     "INV-036",
+     250000,
+     "2026-11-20"
+    ],
+    [
+     "N-0871",
+     "F08",
+     "INV-037",
+     750000,
+     "2026-11-20"
+    ],
+    [
+     "N-0872",
+     "F08",
+     "INV-040",
+     250000,
+     "2026-11-20"
+    ],
+    [
+     "N-0873",
+     "F08",
+     "INV-047",
+     250000,
+     "2026-11-20"
+    ],
+    [
+     "N-0874",
+     "F08",
+     "INV-049",
+     500000,
+     "2026-11-20"
+    ],
+    [
+     "N-1039",
+     "F10",
+     "INV-004",
+     250000,
+     "2026-11-30"
+    ],
+    [
+     "N-1040",
+     "F10",
+     "INV-005",
+     250000,
+     "2026-11-30"
+    ],
+    [
+     "N-1041",
+     "F10",
+     "INV-015",
+     375000,
+     "2026-11-30"
+    ],
+    [
+     "N-1042",
+     "F10",
+     "INV-021",
+     150000,
+     "2026-11-30"
+    ],
+    [
+     "N-1043",
+     "F10",
+     "INV-022",
+     500000,
+     "2026-11-30"
+    ],
+    [
+     "N-1044",
+     "F10",
+     "INV-032",
+     750000,
+     "2026-11-30"
+    ],
+    [
+     "N-1045",
+     "F10",
+     "INV-041",
+     500000,
+     "2026-11-30"
+    ],
+    [
+     "N-1046",
+     "F10",
+     "INV-048",
+     100000,
+     "2026-11-30"
+    ],
+    [
+     "N-1047",
+     "F10",
+     "INV-050",
+     250000,
+     "2026-11-30"
+    ],
+    [
+     "N-1048",
+     "F10",
+     "INV-051",
+     750000,
+     "2026-11-30"
+    ],
+    [
+     "N-1049",
+     "F10",
+     "INV-053",
+     2000000,
+     "2026-11-30"
+    ],
+    [
+     "N-1050",
+     "F10",
+     "INV-055",
+     100000,
+     "2026-11-30"
+    ]
+   ]
+  }
+ },
+ {
+  "id": "P2",
+  "level": "foundations",
+  "title": "One company, many spellings",
+  "rules": [
+   "Clean a name by making it lowercase, removing periods and commas, removing ' inc', and trimming spaces.",
+   "Count every holding, including ones that have been sold.",
+   "Most holdings first."
+  ],
+  "returns": [
+   "company",
+   "holdings"
+  ],
+  "ordered": true,
+  "tables": [
+   "holdings"
+  ],
+  "skills": [
+   "lower",
+   "trim",
+   "replace",
+   "GROUP BY",
+   "LIMIT"
+  ],
+  "prompt": "Several funds can own a stake in the same company, but each team types the name its own way. Find the five companies that appear most often across our funds.",
+  "expected": {
+   "columns": [
+    "company",
+    "holdings"
+   ],
+   "rows": [
+    [
+     "redwing robotics",
+     8
+    ],
+    [
+     "cedar robotics",
+     7
+    ],
+    [
+     "westerly labs",
+     6
+    ],
+    [
+     "halcyon labs",
+     5
+    ],
+    [
+     "cedar dental group",
+     4
+    ]
+   ]
+  }
+ },
+ {
+  "id": "P3",
+  "level": "bridge",
+  "title": "Who are our investors?",
+  "rules": [
+   "Only count investors with at least one commitment.",
+   "One investor can commit to several funds. Count that investor once, but add up all of their commitments."
+  ],
+  "returns": [
+   "investor_type",
+   "investors",
+   "total_committed"
+  ],
+  "ordered": false,
+  "tables": [
+   "investors",
+   "commitments"
+  ],
+  "skills": [
+   "JOIN",
+   "COUNT DISTINCT",
+   "SUM",
+   "GROUP BY"
+  ],
+  "prompt": "A partner wants a quick picture of who invests with us: for each type of investor, how many there are and how much they have promised in total.",
+  "expected": {
+   "columns": [
+    "investor_type",
+    "investors",
+    "total_committed"
+   ],
+   "rows": [
+    [
+     "endowment",
+     13,
+     467000000
+    ],
+    [
+     "family office",
+     13,
+     419500000
+    ],
+    [
+     "foundation",
+     6,
+     213000000
+    ],
+    [
+     "fund of funds",
+     9,
+     406500000
+    ],
+    [
+     "insurance",
+     7,
+     185000000
+    ],
+    [
+     "pension",
+     7,
+     383000000
+    ]
+   ]
+  }
+ },
+ {
+  "id": "P4",
+  "level": "bridge",
+  "title": "Money in, money out",
+  "rules": [
+   "Money in is the type 'contribution'. Money out is the type 'distribution'.",
+   "Before 2024, the old accounting system stored distributions as negative numbers. Show money_out as a positive number in every year.",
+   "This is a first look at what was posted, so leave out reversal rows. Later cases deal with corrections.",
+   "Show the year of posted_date as a number, like 2024. A year with no distributions shows 0."
+  ],
+  "returns": [
+   "year",
+   "money_in",
+   "money_out"
+  ],
+  "ordered": false,
+  "tables": [
+   "transactions"
+  ],
+  "skills": [
+   "CASE WHEN",
+   "SUM",
+   "abs",
+   "year"
+  ],
+  "prompt": "Show how much money investors paid in and how much we paid back to them, year by year.",
+  "expected": {
+   "columns": [
+    "year",
+    "money_in",
+    "money_out"
+   ],
+   "rows": [
+    [
+     2019,
+     29498000,
+     0
+    ],
+    [
+     2020,
+     104842000,
+     0
+    ],
+    [
+     2021,
+     173751000,
+     0
+    ],
+    [
+     2022,
+     239032000,
+     0
+    ],
+    [
+     2023,
+     246027500,
+     53802500
+    ],
+    [
+     2024,
+     387449500,
+     165237372
+    ],
+    [
+     2025,
+     364219000,
+     356868031
+    ],
+    [
+     2026,
+     51784000,
+     195573447
+    ]
+   ]
+  }
+ },
+ {
+  "id": "P5",
+  "level": "core",
+  "title": "Left to call",
+  "rules": [
+   "committed is the total of a fund's commitments. paid_in is the total of its contributions.",
+   "left_to_call is committed minus paid_in.",
+   "A reversal row cancels the transaction named in its reverses_id. Don't count the cancelled transaction. reverses_id is empty on every other row."
+  ],
+  "returns": [
+   "fund_name",
+   "committed",
+   "paid_in",
+   "left_to_call"
+  ],
+  "ordered": false,
+  "tables": [
+   "funds",
+   "commitments",
+   "transactions"
+  ],
+  "skills": [
+   "CTE",
+   "SUM before JOIN",
+   "NOT IN"
+  ],
+  "prompt": "Before planning new investments, each fund needs to know how much of its investors' promised money hasn't come in yet.",
+  "expected": {
+   "columns": [
+    "fund_name",
+    "committed",
+    "paid_in",
+    "left_to_call"
+   ],
+   "rows": [
+    [
+     "Copperfield Industrials Fund I",
+     172500000,
+     129465000,
+     43035000
+    ],
+    [
+     "Harrow Lane Buyout Fund III",
+     116500000,
+     97407000,
+     19093000
+    ],
+    [
+     "Larkspur Growth Fund I",
+     161500000,
+     142443000,
+     19057000
+    ],
+    [
+     "Larkspur Growth Fund II",
+     103000000,
+     72306000,
+     30694000
+    ],
+    [
+     "Marlow Healthcare Partners I",
+     213000000,
+     187440000,
+     25560000
+    ],
+    [
+     "Marlow Healthcare Partners II",
+     245500000,
+     159030000,
+     86470000
+    ],
+    [
+     "Pinecrest Growth Fund II",
+     202000000,
+     177760000,
+     24240000
+    ],
+    [
+     "Pinecrest Growth Fund III",
+     283000000,
+     152105000,
+     130895000
+    ],
+    [
+     "Quillfeather Venture Fund I",
+     188500000,
+     150423000,
+     38077000
+    ],
+    [
+     "Quillfeather Venture Fund II",
+     119500000,
+     71700000,
+     47800000
+    ],
+    [
+     "Saltmarsh Europe Fund I",
+     129500000,
+     110655000,
+     18845000
+    ],
+    [
+     "Stonebridge Buyout Fund II",
+     139500000,
+     123039000,
+     16461000
+    ]
+   ]
+  }
+ },
+ {
+  "id": "P6",
+  "level": "core",
+  "title": "Called but not paid",
+  "rules": [
+   "A call is past due if its due_date is before 2026-11-16. Leave out cancelled notices.",
+   "amount_paid is the total of the contributions for that notice_id. An investor can pay one notice in several parts, or not at all (show 0).",
+   "A reversal row cancels the transaction named in its reverses_id. Don't count the cancelled transaction. reverses_id is empty on every other row.",
+   "Only show notices where amount_owed is more than 0."
+  ],
+  "returns": [
+   "notice_id",
+   "investor_name",
+   "amount_due",
+   "amount_paid",
+   "amount_owed"
+  ],
+  "ordered": false,
+  "tables": [
+   "call_notices",
+   "investors",
+   "transactions"
+  ],
+  "skills": [
+   "LEFT JOIN",
+   "COALESCE",
+   "CTE",
+   "reconciling"
+  ],
+  "prompt": "Some investors haven't fully paid a capital call that is already past its due date. Find who still owes money, and how much.",
+  "expected": {
+   "columns": [
+    "notice_id",
+    "investor_name",
+    "amount_due",
+    "amount_paid",
+    "amount_owed"
+   ],
+   "rows": [
+    [
+     "N-0562",
+     "Oakhaven University Endowment",
+     2400000,
+     0,
+     2400000
+    ],
+    [
+     "N-0566",
+     "Oakhaven Family Office",
+     600000,
+     450000,
+     150000
+    ],
+    [
+     "N-0780",
+     "Oakhaven University Endowment",
+     600000,
+     300000,
+     300000
+    ],
+    [
+     "N-0783",
+     "Eastmere Capital Partners",
+     120000,
+     0,
+     120000
+    ],
+    [
+     "N-0788",
+     "Silverton Employees Pension Plan",
+     180000,
+     144000,
+     36000
+    ],
+    [
+     "N-0968",
+     "Ravensworth University Endowment",
+     120000,
+     90000,
+     30000
+    ],
+    [
+     "N-0969",
+     "Lakehurst Foundation",
+     1200000,
+     0,
+     1200000
+    ],
+    [
+     "N-0971",
+     "Dunmore Foundation",
+     180000,
+     90000,
+     90000
+    ],
+    [
+     "N-0973",
+     "Eastmere Capital Partners",
+     180000,
+     0,
+     180000
+    ],
+    [
+     "N-0975",
+     "Dunmore Capital Partners",
+     2400000,
+     1920000,
+     480000
+    ],
+    [
+     "N-1143",
+     "Fairhollow Capital Partners",
+     2400000,
+     0,
+     2400000
+    ],
+    [
+     "N-1144",
+     "Calder Valley Capital Partners",
+     600000,
+     0,
+     600000
+    ],
+    [
+     "N-1211",
+     "Ravensworth Capital Partners",
+     1500000,
+     1200000,
+     300000
+    ],
+    [
+     "N-1212",
+     "Ravensworth University Endowment",
+     900000,
+     675000,
+     225000
+    ],
+    [
+     "N-1213",
+     "Northfell Employees Pension Plan",
+     750000,
+     0,
+     750000
+    ],
+    [
+     "N-1214",
+     "Juniper Bay Family Office",
+     1500000,
+     1200000,
+     300000
+    ],
+    [
+     "N-1219",
+     "Silverton Family Office",
+     1200000,
+     0,
+     1200000
+    ],
+    [
+     "N-1220",
+     "Eastmere Family Office",
+     1500000,
+     0,
+     1500000
+    ],
+    [
+     "N-1222",
+     "Thornbury University Endowment",
+     1200000,
+     0,
+     1200000
+    ],
+    [
+     "N-1223",
+     "Dunmore Capital Partners",
+     300000,
+     0,
+     300000
+    ],
+    [
+     "N-1225",
+     "Kingsmoor University Endowment",
+     600000,
+     0,
+     600000
+    ]
+   ]
+  }
+ },
+ {
+  "id": "P7",
+  "level": "core",
+  "title": "The missing values",
+  "rules": [
+   "We still own a holding if its exit_date is empty.",
+   "A holding is missing if it has no valuation with an as_of_date of 2026-09-30 and the status 'final'. A draft doesn't count.",
+   "last_valued is the most recent as_of_date the holding does have a final valuation for."
+  ],
+  "returns": [
+   "holding_id",
+   "fund_id",
+   "last_valued"
+  ],
+  "ordered": false,
+  "tables": [
+   "holdings",
+   "valuations"
+  ],
+  "skills": [
+   "LEFT JOIN",
+   "conditions in ON",
+   "MAX",
+   "IS NULL"
+  ],
+  "prompt": "The September quarter-end report needs a value for every company we still own. Find the holdings that don't have a final one yet, so someone can chase them.",
+  "expected": {
+   "columns": [
+    "holding_id",
+    "fund_id",
+    "last_valued"
+   ],
+   "rows": [
+    [
+     "H-013",
+     "F02",
+     "2026-06-30"
+    ],
+    [
+     "H-015",
+     "F02",
+     "2026-06-30"
+    ],
+    [
+     "H-026",
+     "F04",
+     "2026-06-30"
+    ],
+    [
+     "H-041",
+     "F06",
+     "2026-06-30"
+    ],
+    [
+     "H-043",
+     "F06",
+     "2026-06-30"
+    ],
+    [
+     "H-045",
+     "F06",
+     "2026-06-30"
+    ],
+    [
+     "H-053",
+     "F07",
+     "2026-06-30"
+    ],
+    [
+     "H-069",
+     "F09",
+     "2026-06-30"
+    ],
+    [
+     "H-077",
+     "F10",
+     "2026-06-30"
+    ],
+    [
+     "H-087",
+     "F12",
+     "2026-06-30"
+    ],
+    [
+     "H-089",
+     "F12",
+     "2026-06-30"
+    ]
+   ]
+  }
+ },
+ {
+  "id": "P8",
+  "level": "advanced",
+  "title": "Which value counts?",
+  "rules": [
+   "Only valuations with an as_of_date of 2026-09-30 and the status 'final'.",
+   "If a holding has more than one, use the one with the latest submitted_at.",
+   "Holdings with no final value for that date are left out."
+  ],
+  "returns": [
+   "holding_id",
+   "fair_value",
+   "submitted_at"
+  ],
+  "ordered": false,
+  "tables": [
+   "valuations"
+  ],
+  "skills": [
+   "ROW_NUMBER",
+   "PARTITION BY",
+   "latest record"
+  ],
+  "prompt": "Teams can send a value for the same holding more than once: a draft, a final, then a correction. For the September quarter-end, find the one value to use for each holding.",
+  "expected": {
+   "columns": [
+    "holding_id",
+    "fair_value",
+    "submitted_at"
+   ],
+   "rows": [
+    [
+     "H-002",
+     15330000,
+     "2026-11-09 13:06:00"
+    ],
+    [
+     "H-003",
+     33225000,
+     "2026-10-25 13:56:00"
+    ],
+    [
+     "H-004",
+     9964000,
+     "2026-11-04 17:04:00"
+    ],
+    [
+     "H-005",
+     3395000,
+     "2026-10-24 14:46:00"
+    ],
+    [
+     "H-006",
+     15019000,
+     "2026-10-19 12:12:00"
+    ],
+    [
+     "H-007",
+     42187000,
+     "2026-10-28 16:22:00"
+    ],
+    [
+     "H-008",
+     34794000,
+     "2026-11-07 12:31:00"
+    ],
+    [
+     "H-009",
+     14988000,
+     "2026-11-13 10:02:00"
+    ],
+    [
+     "H-012",
+     29170000,
+     "2026-11-11 12:12:00"
+    ],
+    [
+     "H-016",
+     10651000,
+     "2026-11-08 11:35:00"
+    ],
+    [
+     "H-018",
+     26773000,
+     "2026-11-12 15:38:00"
+    ],
+    [
+     "H-019",
+     33606000,
+     "2026-11-12 10:56:00"
+    ],
+    [
+     "H-020",
+     53938000,
+     "2026-10-20 10:11:00"
+    ],
+    [
+     "H-023",
+     49992000,
+     "2026-10-28 09:59:00"
+    ],
+    [
+     "H-025",
+     5235000,
+     "2026-10-24 09:44:00"
+    ],
+    [
+     "H-028",
+     6599000,
+     "2026-10-30 11:02:00"
+    ],
+    [
+     "H-030",
+     52215000,
+     "2026-10-12 14:26:00"
+    ],
+    [
+     "H-035",
+     13284000,
+     "2026-10-22 13:41:00"
+    ],
+    [
+     "H-037",
+     10508000,
+     "2026-10-15 12:43:00"
+    ],
+    [
+     "H-040",
+     13544000,
+     "2026-11-12 11:28:00"
+    ],
+    [
+     "H-044",
+     15887000,
+     "2026-11-06 13:51:00"
+    ],
+    [
+     "H-048",
+     13381000,
+     "2026-10-12 16:59:00"
+    ],
+    [
+     "H-049",
+     10663000,
+     "2026-10-20 09:32:00"
+    ],
+    [
+     "H-051",
+     16910000,
+     "2026-11-10 11:16:00"
+    ],
+    [
+     "H-052",
+     19752000,
+     "2026-10-20 16:57:00"
+    ],
+    [
+     "H-059",
+     8457000,
+     "2026-10-24 14:30:00"
+    ],
+    [
+     "H-060",
+     20609000,
+     "2026-11-11 09:00:00"
+    ],
+    [
+     "H-061",
+     8147000,
+     "2026-11-02 09:12:00"
+    ],
+    [
+     "H-062",
+     9860000,
+     "2026-11-12 11:08:00"
+    ],
+    [
+     "H-063",
+     11446000,
+     "2026-10-25 14:23:00"
+    ],
+    [
+     "H-064",
+     9992000,
+     "2026-10-27 11:40:00"
+    ],
+    [
+     "H-066",
+     5783000,
+     "2026-10-27 13:44:00"
+    ],
+    [
+     "H-071",
+     20929000,
+     "2026-10-25 14:16:00"
+    ],
+    [
+     "H-072",
+     13392000,
+     "2026-11-14 12:09:00"
+    ],
+    [
+     "H-073",
+     4873000,
+     "2026-10-21 12:39:00"
+    ],
+    [
+     "H-074",
+     17807000,
+     "2026-10-26 11:59:00"
+    ],
+    [
+     "H-075",
+     15202000,
+     "2026-11-07 09:29:00"
+    ],
+    [
+     "H-076",
+     8916000,
+     "2026-10-22 12:25:00"
+    ],
+    [
+     "H-078",
+     5422000,
+     "2026-10-20 11:51:00"
+    ],
+    [
+     "H-079",
+     46827000,
+     "2026-10-16 15:34:00"
+    ],
+    [
+     "H-080",
+     23446000,
+     "2026-10-21 10:56:00"
+    ],
+    [
+     "H-081",
+     8567000,
+     "2026-11-10 13:25:00"
+    ],
+    [
+     "H-082",
+     30794000,
+     "2026-11-09 16:23:00"
+    ],
+    [
+     "H-083",
+     31583000,
+     "2026-10-21 10:49:00"
+    ],
+    [
+     "H-084",
+     26969000,
+     "2026-11-03 16:08:00"
+    ],
+    [
+     "H-085",
+     29327000,
+     "2026-10-29 12:57:00"
+    ],
+    [
+     "H-086",
+     29988000,
+     "2026-10-21 16:53:00"
+    ],
+    [
+     "H-088",
+     46767000,
+     "2026-11-06 09:13:00"
+    ],
+    [
+     "H-090",
+     22136000,
+     "2026-11-04 09:12:00"
+    ],
+    [
+     "H-091",
+     13449000,
+     "2026-10-27 14:06:00"
+    ],
+    [
+     "H-092",
+     21583000,
+     "2026-10-17 14:16:00"
+    ]
+   ]
+  }
+ },
+ {
+  "id": "P9",
+  "level": "advanced",
+  "title": "Paid twice",
+  "rules": [
+   "A repeat has the same fund, investor and amount as an earlier distribution posted 5 days before or less.",
+   "Some funds pay the same amount every quarter. Those are real payments, not repeats.",
+   "A reversal row cancels the transaction named in its reverses_id. Don't count the cancelled transaction. reverses_id is empty on every other row.",
+   "transaction_id is the later payment. first_transaction_id is the one it repeats."
+  ],
+  "returns": [
+   "transaction_id",
+   "first_transaction_id",
+   "investor_id",
+   "amount",
+   "days_apart"
+  ],
+  "ordered": false,
+  "tables": [
+   "transactions"
+  ],
+  "skills": [
+   "LAG",
+   "PARTITION BY",
+   "date_diff",
+   "NOT IN"
+  ],
+  "prompt": "An investor called to say the same payment landed in their account twice. Find every distribution that looks like a repeat and hasn't been corrected yet.",
+  "expected": {
+   "columns": [
+    "transaction_id",
+    "first_transaction_id",
+    "investor_id",
+    "amount",
+    "days_apart"
+   ],
+   "rows": [
+    [
+     "T-00665",
+     "T-00661",
+     "INV-048",
+     3181457,
+     4
+    ],
+    [
+     "T-00672",
+     "T-00654",
+     "INV-027",
+     10180664,
+     5
+    ],
+    [
+     "T-00843",
+     "T-00835",
+     "INV-025",
+     324247,
+     1
+    ],
+    [
+     "T-01055",
+     "T-01022",
+     "INV-037",
+     32258,
+     2
+    ],
+    [
+     "T-01057",
+     "T-01046",
+     "INV-019",
+     55652,
+     2
+    ],
+    [
+     "T-01101",
+     "T-01095",
+     "INV-055",
+     1158953,
+     4
+    ],
+    [
+     "T-01182",
+     "T-01146",
+     "INV-012",
+     64516,
+     5
+    ],
+    [
+     "T-01253",
+     "T-01240",
+     "INV-001",
+     3685236,
+     2
+    ],
+    [
+     "T-01510",
+     "T-01505",
+     "INV-041",
+     41739,
+     2
+    ],
+    [
+     "T-01557",
+     "T-01550",
+     "INV-016",
+     8761149,
+     1
+    ],
+    [
+     "T-01603",
+     "T-01598",
+     "INV-043",
+     2616637,
+     2
+    ],
+    [
+     "T-01620",
+     "T-01609",
+     "INV-012",
+     89178,
+     5
+    ],
+    [
+     "T-01731",
+     "T-01719",
+     "INV-011",
+     647669,
+     3
+    ],
+    [
+     "T-01798",
+     "T-01780",
+     "INV-033",
+     17606,
+     2
+    ],
+    [
+     "T-01826",
+     "T-01823",
+     "INV-041",
+     3045569,
+     3
+    ]
+   ]
+  }
+ },
+ {
+  "id": "P10",
+  "level": "advanced",
+  "title": "The real fund report",
+  "rules": [
+   "paid_in is the total of contributions. paid_out is the total of distributions, as a positive number (they were stored as negatives before 2024).",
+   "A reversal row cancels the transaction named in its reverses_id. Don't count the cancelled transaction. reverses_id is empty on every other row.",
+   "Leave out repeated distributions: the same fund, investor and amount posted 5 days or less after an earlier one.",
+   "value_held covers holdings with an empty exit_date. Use each one's latest final valuation: the most recent as_of_date, then the latest submitted_at.",
+   "Valuations are in the holding's own currency. Convert them to US dollars with the 2026-09-30 rate (multiply by usd_rate).",
+   "dpi is paid_out divided by paid_in. tvpi is paid_out plus value_held, divided by paid_in. Round both to 2 decimals, and value_held to the nearest dollar.",
+   "Fund fees and cash are left out to keep the math simple."
+  ],
+  "returns": [
+   "fund_name",
+   "paid_in",
+   "paid_out",
+   "value_held",
+   "dpi",
+   "tvpi"
+  ],
+  "ordered": false,
+  "tables": [
+   "funds",
+   "transactions",
+   "holdings",
+   "valuations",
+   "fx_rates"
+  ],
+  "skills": [
+   "several CTEs",
+   "window functions",
+   "combining every fix"
+  ],
+  "prompt": "The draft September report says our funds together are worth 1.5 times what investors paid in. Done correctly, it is 1.32. Rebuild the report fund by fund, with every fix from the earlier cases.",
+  "expected": {
+   "columns": [
+    "fund_name",
+    "paid_in",
+    "paid_out",
+    "value_held",
+    "dpi",
+    "tvpi"
+   ],
+   "rows": [
+    [
+     "Copperfield Industrials Fund I",
+     129465000,
+     111639219,
+     39213000,
+     0.86,
+     1.17
+    ],
+    [
+     "Harrow Lane Buyout Fund III",
+     97407000,
+     85439650,
+     40263794,
+     0.88,
+     1.29
+    ],
+    [
+     "Larkspur Growth Fund I",
+     142443000,
+     41104428,
+     161582598,
+     0.29,
+     1.42
+    ],
+    [
+     "Larkspur Growth Fund II",
+     72306000,
+     16458830,
+     72228209,
+     0.23,
+     1.23
+    ],
+    [
+     "Marlow Healthcare Partners I",
+     187440000,
+     138333028,
+     164309000,
+     0.74,
+     1.61
+    ],
+    [
+     "Marlow Healthcare Partners II",
+     159030000,
+     0,
+     197513000,
+     0,
+     1.24
+    ],
+    [
+     "Pinecrest Growth Fund II",
+     177760000,
+     138403133,
+     93750794,
+     0.78,
+     1.31
+    ],
+    [
+     "Pinecrest Growth Fund III",
+     152105000,
+     0,
+     174158844,
+     0,
+     1.14
+    ],
+    [
+     "Quillfeather Venture Fund I",
+     150423000,
+     39697245,
+     111583667,
+     0.26,
+     1.01
+    ],
+    [
+     "Quillfeather Venture Fund II",
+     71700000,
+     0,
+     85409864,
+     0,
+     1.19
+    ],
+    [
+     "Saltmarsh Europe Fund I",
+     110655000,
+     60596785,
+     78991317,
+     0.55,
+     1.26
+    ],
+    [
+     "Stonebridge Buyout Fund II",
+     123039000,
+     101642152,
+     123660024,
+     0.83,
+     1.83
+    ]
+   ]
+  }
+ }
+]

@@ -39,7 +39,7 @@ def login_required() -> bool:
 
 
 WORKSPACE_PAGES = {"/app", "/app/", "/app/index.html"}
-PRIVATE_DATA = ("/cases.json", "/quizzes.json", "/drills.json", "/data/")
+PRIVATE_DATA = ("/cases.json", "/pe_cases.json", "/quizzes.json", "/drills.json", "/data/")
 
 
 @app.middleware("http")
@@ -437,6 +437,12 @@ def tutor_reply(payload: dict, request: Request):
 def cases_json():
     # Only the public case file is served. cases/solutions.json stays on the server.
     return FileResponse(ROOT / "cases" / "cases.json", media_type="application/json")
+
+
+@app.get("/pe_cases.json")
+def pe_cases_json():
+    """The Private Equity cases, the app's second subject."""
+    return FileResponse(ROOT / "cases" / "pe_cases.json", media_type="application/json")
 
 
 @app.get("/quizzes.json")

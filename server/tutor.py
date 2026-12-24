@@ -34,6 +34,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "cases"))
 from cases import CASES  # noqa: E402  (reference solutions and trap queries)
 from drills import DRILL_SETS  # noqa: E402
+from pe_cases import CASES as PE_CASES  # noqa: E402
 
 MAX_TOKENS = 1500
 
@@ -78,11 +79,17 @@ if _drills_path.exists():
     for _set in DRILL_SETS:
         for _i, _d in enumerate(_set["drills"], 1):
             PRIVATE[f"{_set['id']}{_i}"] = _d
+# Private Equity, the second subject: its own cases and its own tables (table names never overlap).
+PE_IDS = {c["id"] for c in PE_CASES}
+PUBLIC |= {c["id"]: c for c in json.loads((ROOT / "cases" / "pe_cases.json").read_text())}
+PRIVATE |= {c["id"]: c for c in PE_CASES}
+PE_FILES = sorted(glob.glob(str(ROOT / "data" / "out" / "private_equity" / "*.parquet")))
+PE_TABLES = {os.path.basename(f)[:-8] for f in PE_FILES}
 
 
 def _connect():
     con = duckdb.connect()
-    for f in sorted(glob.glob(str(ROOT / "data" / "out" / "*.parquet"))):
+    for f in sorted(glob.glob(str(ROOT / "data" / "out" / "*.parquet"))) + PE_FILES:
         name = os.path.basename(f)[:-8]
         con.execute(f"CREATE TABLE {name} AS SELECT * FROM read_parquet('{f}')")
     # Snippets from model replies run here: no files, no network, no settings changes.
@@ -104,7 +111,9 @@ def _schema():
     return out
 
 
-SCHEMA = _schema()
+_ALL_TABLES = _schema()
+SCHEMA = {t: c for t, c in _ALL_TABLES.items() if t not in PE_TABLES}  # support operations
+PE_SCHEMA = {t: c for t, c in _ALL_TABLES.items() if t in PE_TABLES}
 
 
 # ---------------------------------------------------------------- answer-leak guard
@@ -226,9 +235,31 @@ Questions (when the learner types one): answer what they asked, at the level of 
 Walkthrough (only after the learner has used every hint level and kept trying): teach the reference approach one step at a time. Each reply covers exactly one step: explain it, show only that step's fragment, and end by asking the learner to add it to their query or by checking their understanding. Never show the assembled final query; the learner writes it."""
 
 
+# What changes in the tutor's instructions when the case is a Private Equity one.
+_PE_SWAPS = [
+    ("Each case is a realistic problem on a synthetic support-operations database for a fictional company, Northwind Desk.",
+     "Each case is a realistic problem on a synthetic private equity database for a fictional company, Fernhill Fund Services, "
+     "which keeps the books for private equity funds. Many learners are new to finance, so explain a finance term in a few plain "
+     "words when it matters: a commitment is what an investor promises to a fund, a capital call asks for part of it, a "
+     "contribution is what they pay in, a distribution is money the fund pays back, and fair value is what a holding is worth on a date."),
+    ("the operations metrics in these cases (SLA, CSAT, first reply time, reopen rate, sync failures)",
+     "the fund terms and measures in these cases (commitments, capital calls, contributions, distributions, reversals, valuations, "
+     "exchange rates, DPI, TVPI)"),
+]
+PE_SYSTEM_RULES = SYSTEM_RULES
+for _old, _new in _PE_SWAPS:
+    assert _old in PE_SYSTEM_RULES, "the tutor's rules changed: update _PE_SWAPS"
+    PE_SYSTEM_RULES = PE_SYSTEM_RULES.replace(_old, _new)
+
+
+def system_rules(cid):
+    return PE_SYSTEM_RULES if cid in PE_IDS else SYSTEM_RULES
+
+
 def _case_context(cid):
     pub, priv = PUBLIC[cid], PRIVATE[cid]
-    tables = "\n".join(f"- {t}({', '.join(SCHEMA.get(t, []))})" for t in pub["tables"])
+    schema = PE_SCHEMA if cid in PE_IDS else SCHEMA
+    tables = "\n".join(f"- {t}({', '.join(schema.get(t, []))})" for t in pub["tables"])
     rules = "\n".join(f"- {r}" for r in pub["rules"])
     return f"""<case>
 {'Drill' if pub.get('kind') == 'drill' else 'Case'} {cid} ({pub['level']}): {pub['title']}
@@ -240,7 +271,7 @@ Row order {'matters' if pub['ordered'] else 'does not matter'}.
 Skills this case practices: {', '.join(pub['skills'])}
 Tables:
 {tables}
-Other tables in the database: {', '.join(t for t in SCHEMA if t not in pub['tables'])}
+Other tables in the database: {', '.join(t for t in schema if t not in pub['tables'])}
 </case>
 
 <private_reference>
@@ -436,7 +467,7 @@ def answer(req):
     Returns (reply, sample_mode, off_topic, visual)."""
     if not os.environ.get("ANTHROPIC_API_KEY"):
         return sample_reply(req), True, False, None
-    system = SYSTEM_RULES + "\n\n" + _case_context(req["case_id"])
+    system = system_rules(req["case_id"]) + "\n\n" + _case_context(req["case_id"])
     user = build_user_message(req)
     reply = _call_claude(system, user)
     if leaks_answer(reply, req["case_id"]):
