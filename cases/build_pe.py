@@ -12,7 +12,7 @@ from pathlib import Path
 
 import duckdb
 
-from build import ROOT, norm, run, same
+from build import ROOT, norm, run, same, trap_mark
 from pe_cases import CASES
 
 HERE = Path(__file__).resolve().parent
@@ -102,7 +102,8 @@ def main():
         if not c["ordered"]:
             rows = sorted(rows, key=lambda r: json.dumps(r, sort_keys=True))
         public.append({k: c[k] for k in ("id", "level", "title", "rules", "returns", "ordered", "tables", "skills")}
-                      | {"prompt": c["prompt"].format(**figures), "expected": {"columns": cols, "rows": rows}})
+                      | {"prompt": c["prompt"].format(**figures), "expected": {"columns": cols, "rows": rows}}
+                      | trap_mark(c["id"], rows, naive, c["ordered"]))
         private[c["id"]] = c["solution"].strip()
     check_every_fix_matters(con, last)
     write_review(con, public)

@@ -576,6 +576,12 @@
        "Vista Wellness"
       ]
      ]
+    },
+    "trap": {
+     "idea": "sort_direction",
+     "rows": 62,
+     "mark": "d17667399ac56362",
+     "order": true
     }
    }
   ]
@@ -952,6 +958,11 @@
        "chat"
       ]
      ]
+    },
+    "trap": {
+     "idea": "and_or",
+     "rows": 691,
+     "mark": "676beecf34e94ffd"
     }
    },
    {
@@ -1060,6 +1071,11 @@
        "high"
       ]
      ]
+    },
+    "trap": {
+     "idea": "and_or",
+     "rows": 1039,
+     "mark": "fbf273d58a6b25ea"
     }
    },
    {
@@ -1894,6 +1910,11 @@
        "pending"
       ]
      ]
+    },
+    "trap": {
+     "idea": "and_or",
+     "rows": 244,
+     "mark": "8461ee3b5edb318e"
     }
    },
    {
@@ -2161,6 +2182,11 @@
        "pending"
       ]
      ]
+    },
+    "trap": {
+     "idea": "not_or",
+     "rows": 1171,
+     "mark": "92e12abeabace725"
     }
    }
   ]
@@ -2336,6 +2362,11 @@
        "2026-07-31 17:00:00"
       ]
      ]
+    },
+    "trap": {
+     "idea": "skipped_filter",
+     "rows": 3,
+     "mark": "cd614a332e07ccee"
     }
    },
    {
@@ -2600,6 +2631,11 @@
        0
       ]
      ]
+    },
+    "trap": {
+     "idea": "date_order",
+     "rows": 58,
+     "mark": "4b6dbb3041eb9af1"
     }
    },
    {
@@ -3318,6 +3354,11 @@
        9955
       ]
      ]
+    },
+    "trap": {
+     "idea": "last_day",
+     "rows": 191,
+     "mark": "702d5f85dd75ce1c"
     }
    }
   ]
@@ -3497,6 +3538,11 @@
        null
       ]
      ]
+    },
+    "trap": {
+     "idea": "raw_text",
+     "rows": 35,
+     "mark": "389f2997a8d7ed72"
     }
    },
    {
@@ -3544,6 +3590,11 @@
        113
       ]
      ]
+    },
+    "trap": {
+     "idea": "raw_text",
+     "rows": 3,
+     "mark": "fec030635321a1f9"
     }
    },
    {
@@ -3577,6 +3628,11 @@
        586
       ]
      ]
+    },
+    "trap": {
+     "idea": "blank_text",
+     "rows": 1,
+     "mark": "64c9a44028185c88"
     }
    }
   ]
@@ -3661,6 +3717,11 @@
        "Victor Vega"
       ]
      ]
+    },
+    "trap": {
+     "idea": "join_condition",
+     "rows": 264,
+     "mark": "f58d087363bdb71b"
     }
    },
    {
@@ -3789,6 +3850,11 @@
        "Wren Yoga"
       ]
      ]
+    },
+    "trap": {
+     "idea": "skipped_filter",
+     "rows": 306,
+     "mark": "648c2bd626f7da7f"
     }
    },
    {
@@ -4073,6 +4139,11 @@
        "enterprise"
       ]
      ]
+    },
+    "trap": {
+     "idea": "join_condition",
+     "rows": 19095,
+     "mark": "36218ab663a48928"
     }
    },
    {
@@ -4479,6 +4550,11 @@
        1123
       ]
      ]
+    },
+    "trap": {
+     "idea": "wrong_thing",
+     "rows": 4,
+     "mark": "eb507c7bded056cb"
     }
    },
    {
@@ -4524,6 +4600,11 @@
        1426
       ]
      ]
+    },
+    "trap": {
+     "idea": "wrong_thing",
+     "rows": 3,
+     "mark": "e879e266920ca552"
     }
    },
    {
@@ -4578,6 +4659,11 @@
        "2026-07-22 11:38:09"
       ]
      ]
+    },
+    "trap": {
+     "idea": "skipped_filter",
+     "rows": 4,
+     "mark": "16498f637cf52ba2"
     }
    }
   ]
@@ -4646,6 +4732,11 @@
        11
       ]
      ]
+    },
+    "trap": {
+     "idea": "wrong_period",
+     "rows": 221,
+     "mark": "2c0aa9981bedf54b"
     }
    },
    {
@@ -4691,6 +4782,11 @@
        7
       ]
      ]
+    },
+    "trap": {
+     "idea": "and_or",
+     "rows": 24,
+     "mark": "f3727b7ead40dc25"
     }
    },
    {
@@ -5876,6 +5972,11 @@
        "standard"
       ]
      ]
+    },
+    "trap": {
+     "idea": "missed_value",
+     "rows": 267,
+     "mark": "4da6ad9105c321da"
     }
    },
    {
@@ -5916,6 +6017,11 @@
        779
       ]
      ]
+    },
+    "trap": {
+     "idea": "weekday_numbers",
+     "rows": 2,
+     "mark": "16bd340d4a5bd1ca"
     }
    },
    {
@@ -5968,6 +6074,11 @@
        54
       ]
      ]
+    },
+    "trap": {
+     "idea": "count_case",
+     "rows": 4,
+     "mark": "83b7e22c1afa796a"
     }
    }
   ]
@@ -6025,6 +6136,11 @@
        101
       ]
      ]
+    },
+    "trap": {
+     "idea": "week_start",
+     "rows": 5,
+     "mark": "d93bb93aed872203"
     }
    },
    {
@@ -6081,6 +6197,11 @@
        77
       ]
      ]
+    },
+    "trap": {
+     "idea": "skipped_filter",
+     "rows": 6,
+     "mark": "3885018d976d2e7f"
     }
    },
    {
@@ -6234,6 +6355,11 @@
        198
       ]
      ]
+    },
+    "trap": {
+     "idea": "date_part",
+     "rows": 108,
+     "mark": "9a4bbd398b7bf657"
     }
    }
   ]
@@ -6276,6 +6402,11 @@
        62
       ]
      ]
+    },
+    "trap": {
+     "idea": "wrong_thing",
+     "rows": 1,
+     "mark": "e685c5aea58dfa22"
     }
    },
    {
@@ -6310,6 +6441,11 @@
        3.7
       ]
      ]
+    },
+    "trap": {
+     "idea": "wrong_period",
+     "rows": 1,
+     "mark": "e42f19c2a316f919"
     }
    },
    {
@@ -6386,8 +6522,13 @@
        19
       ]
      ]
+    },
+    "trap": {
+     "idea": "wrong_average",
+     "rows": 10,
+     "mark": "fc14babe6987996a"
     }
    }
   ]
  }
-]
+]

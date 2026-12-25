@@ -11,6 +11,7 @@ import { createQuiz } from "./quiz.js";
 import * as motion from "./motion.js";
 import { createAccount } from "./account.js";
 import { createLevels } from "./levels.js";
+import { recordRun, recordQuestion } from "./misses.js";
 import { runTour } from "./tour.js";
 
 // Each subject has its own cases, tables and solved count. The SQL levels are shared:
@@ -1025,10 +1026,16 @@ async function runQuery() {
   }
   running = false; $("run-btn").disabled = !dbReady();
   if (startedOn !== current) return; // another case was opened while this ran
+  const unsolved = !quiz?.active && caseState(current.id).status !== "solved"; // before this run can solve it
   showRuns(out, statements.length, Boolean(selection));
   if (quiz?.active) { if (checked) quiz.fixResult(checked.result); return; }
   lastRun[current.id] = describeRun(out, statements, Boolean(selection));
   tutor?.recordRun();
+  // Remember what went wrong. A highlighted part doesn't count, and neither do earlier queries in the same run.
+  if (unsolved && !selection && out.length === statements.length) {
+    recordRun(progress, current, { query: statements[statements.length - 1], error: out[out.length - 1].error, checked })
+      .then((saved) => { if (saved) saveProgress(); }).catch(() => {});
+  }
 }
 
 /** What the tutor is told about the latest run (computed facts only, never the answer key). */
@@ -1280,6 +1287,7 @@ async function main() {
     showEditor: quizEditor,
     onChange: () => {},
     getQuery: () => view.state.doc.toString(),
+    recordMiss: (m) => recordQuestion(progress, m),
     discuss: { user: () => account.user, signIn: () => account.openAuth("signin") },
     session: {
       save: (snap) => { (progress.sessions ||= {})[snap.id] = snap; saveProgress(); },

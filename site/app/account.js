@@ -2,6 +2,7 @@
 // progress saved to the server and merged with this browser's, and a feedback
 // button for testers. The session lives in an HttpOnly cookie the page can't read.
 import { mergeTests } from "./levels.js";
+import { mergeMisses } from "./misses.js";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -40,7 +41,14 @@ export function mergeProgress(local, server) {
     const s = out.quizzes[id];
     const best = l.best == null && s?.best == null ? null : Math.max(l.best ?? 0, s?.best ?? 0); // never taken stays blank, not 0
     out.quizzes[id] = !s ? l : { ...s, best, attempts: Math.max(l.attempts || 0, s.attempts || 0) };
+    if (s && (l.tries || s.tries)) {
+      const tries = new Map([...(s.tries || []), ...(l.tries || [])].map((t) => [t.at, t]));
+      out.quizzes[id].tries = [...tries.values()].sort((a, b) => (a.at < b.at ? -1 : 1)).slice(-5);
+    }
   }
+  if (local.misses || server.misses) out.misses = mergeMisses(local.misses, server.misses);
+  const since = [local.missesSince, server.missesSince].filter(Boolean).sort()[0];
+  if (since) out.missesSince = since;
   out.tests = mergeTests(local.tests, server.tests);
   // Unfinished quizzes: the most recently touched copy wins. Practice "seen" counts: the larger one.
   out.sessions = { ...(server.sessions || {}) };

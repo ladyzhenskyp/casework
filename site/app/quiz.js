@@ -26,7 +26,7 @@ function dataTables(x) {
   return `<div class="q-data">${x.tables.map((t) => `<div class="q-data-t"><span class="q-data-name">Table <code>${esc(t.name)}</code></span>${miniTable(t)}</div>`).join("")}</div>`;
 }
 
-export function createQuiz({ getProgress, save, onLeave, openCase, showEditor, onChange, getQuery, test: tests, discuss, session, practice, variants }) {
+export function createQuiz({ getProgress, save, onLeave, openCase, showEditor, onChange, getQuery, recordMiss, test: tests, discuss, session, practice, variants }) {
   let quiz = null;
   let qi = -1;          // -1 intro, questions.length = results
   let answers = [];     // per question: { picked, correct, revealed }
@@ -277,12 +277,14 @@ export function createQuiz({ getProgress, save, onLeave, openCase, showEditor, o
     if (result.match) { answers[qi] = { correct: true }; afterAnswer(); render(); }
   }
 
-  /** Tests keep every answer (and the query behind a fix), so a try can be reviewed later. */
+  /** Every answer is kept (and the query behind a fix), so a try can be reviewed later. Tests save it
+   * into the try right away; practice quizzes save theirs with the score. */
   function recordAnswer() {
-    if (!isTest() || quiz.review) return;
-    const a = { ...answers[qi] };
+    if (quiz.review) return;
+    const a = answers[qi];
     if (q().type === "fix" && a.correct) a.query = String(getQuery?.() || "").slice(0, 2000);
-    tests.record(quiz, qi, a);
+    if (!a.correct) recordMiss?.({ ...origin(qi), concept: q().concept, level: quiz.level });
+    if (isTest()) tests.record(quiz, qi, { ...a });
     save();
   }
 
@@ -311,6 +313,8 @@ export function createQuiz({ getProgress, save, onLeave, openCase, showEditor, o
     s.last = score;
     s.best = Math.max(s.best ?? 0, score);
     s.at = new Date().toISOString();
+    // The last five finished tries, with which questions they had (practice draws from several quizzes).
+    s.tries = [...(s.tries || []), { at: s.at, score, answers: answers.map((a) => ({ ...a })), ...(quiz.keys ? { keys: quiz.keys } : {}) }].slice(-5);
     save();
   }
 

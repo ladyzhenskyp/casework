@@ -131,6 +131,11 @@
      "2026-09-30 16:37:38"
     ]
    ]
+  },
+  "trap": {
+   "idea": "missed_value",
+   "rows": 11,
+   "mark": "1f001a0bdfc84fd9"
   }
  },
  {
@@ -316,6 +321,11 @@
      46
     ]
    ]
+  },
+  "trap": {
+   "idea": "missed_value",
+   "rows": 22,
+   "mark": "f912f202c26b30d9"
   }
  },
  {
@@ -371,6 +381,11 @@
      261
     ]
    ]
+  },
+  "trap": {
+   "idea": "raw_text",
+   "rows": 5,
+   "mark": "5571896e8a3a609c"
   }
  },
  {
@@ -469,6 +484,11 @@
      "Juniper Chiropractic"
     ]
    ]
+  },
+  "trap": {
+   "idea": "missing_match",
+   "rows": 14,
+   "mark": "e2163e7a113d6235"
   }
  },
  {
@@ -522,6 +542,11 @@
      "2026-09-30 16:37:38"
     ]
    ]
+  },
+  "trap": {
+   "idea": "last_day",
+   "rows": 4,
+   "mark": "91840a9e9b4c1d0a"
   }
  },
  {
@@ -587,6 +612,11 @@
      19
     ]
    ]
+  },
+  "trap": {
+   "idea": "skipped_filter",
+   "rows": 21,
+   "mark": "3e72fc9b24195fdc"
   }
  },
  {
@@ -635,6 +665,11 @@
      30
     ]
    ]
+  },
+  "trap": {
+   "idea": "boundary",
+   "rows": 4,
+   "mark": "9a578a32982a5ed4"
   }
  },
  {
@@ -691,6 +726,11 @@
      1026
     ]
    ]
+  },
+  "trap": {
+   "idea": "date_part",
+   "rows": 6,
+   "mark": "b0ea44af07a320ee"
   }
  },
  {
@@ -1081,6 +1121,11 @@
      15
     ]
    ]
+  },
+  "trap": {
+   "idea": "date_part",
+   "rows": 6,
+   "mark": "9a7bb449038c9eaa"
   }
  },
  {
@@ -1131,6 +1176,11 @@
      87.9
     ]
    ]
+  },
+  "trap": {
+   "idea": "wrong_events",
+   "rows": 4,
+   "mark": "fc6f5c12e1184998"
   }
  },
  {
@@ -1717,6 +1767,11 @@
      11
     ]
    ]
+  },
+  "trap": {
+   "idea": "skipped_filter",
+   "rows": 133,
+   "mark": "873833a879819eb6"
   }
  },
  {
@@ -1875,6 +1930,11 @@
      13
     ]
    ]
+  },
+  "trap": {
+   "idea": "counted_twice",
+   "rows": 20,
+   "mark": "38e6893b1243f565"
   }
  },
  {
@@ -2054,6 +2114,11 @@
      3
     ]
    ]
+  },
+  "trap": {
+   "idea": "wrong_thing",
+   "rows": 77,
+   "mark": "a706afda87e57807"
   }
  },
  {
@@ -2371,6 +2436,11 @@
      "Organization not found in helpdesk"
     ]
    ]
+  },
+  "trap": {
+   "idea": "wrong_latest",
+   "rows": 196,
+   "mark": "859b31500449ec01"
   }
  },
  {
@@ -4280,6 +4350,11 @@
      "2026-05-10 06:22:28"
     ]
    ]
+  },
+  "trap": {
+   "idea": "skipped_filter",
+   "rows": 78,
+   "mark": "216ecdb497bb8b14"
   }
  },
  {
@@ -4436,6 +4511,11 @@
      3.86
     ]
    ]
+  },
+  "trap": {
+   "idea": "counted_twice",
+   "rows": 24,
+   "mark": "4b46e62f45852c33"
   }
  },
  {

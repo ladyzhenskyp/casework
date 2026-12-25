@@ -190,6 +190,11 @@
      "2026-11-30"
     ]
    ]
+  },
+  "trap": {
+   "idea": "skipped_filter",
+   "rows": 38,
+   "mark": "13a500fca157bd32"
   }
  },
  {
@@ -244,6 +249,11 @@
      4
     ]
    ]
+  },
+  "trap": {
+   "idea": "raw_text",
+   "rows": 5,
+   "mark": "463978d9a3c71dc4"
   }
  },
  {
@@ -309,6 +319,11 @@
      383000000
     ]
    ]
+  },
+  "trap": {
+   "idea": "counted_twice",
+   "rows": 6,
+   "mark": "8a5ee9d43de653b0"
   }
  },
  {
@@ -385,6 +400,11 @@
      195573447
     ]
    ]
+  },
+  "trap": {
+   "idea": "sign",
+   "rows": 8,
+   "mark": "0b66f57c5c32d175"
   }
  },
  {
@@ -495,6 +515,11 @@
      16461000
     ]
    ]
+  },
+  "trap": {
+   "idea": "counted_twice",
+   "rows": 12,
+   "mark": "d341ac9165d33946"
   }
  },
  {
@@ -684,6 +709,11 @@
      600000
     ]
    ]
+  },
+  "trap": {
+   "idea": "lost_rows",
+   "rows": 9,
+   "mark": "f34ebde93acddf3f"
   }
  },
  {
@@ -1064,6 +1094,11 @@
      "2026-10-17 14:16:00"
     ]
    ]
+  },
+  "trap": {
+   "idea": "wrong_latest",
+   "rows": 43,
+   "mark": "bfd4036431bcd70d"
   }
  },
  {
@@ -1209,6 +1244,11 @@
      3
     ]
    ]
+  },
+  "trap": {
+   "idea": "skipped_filter",
+   "rows": 22,
+   "mark": "dc6654f7a56fe8a6"
   }
  },
  {
@@ -1353,6 +1393,11 @@
      1.83
     ]
    ]
+  },
+  "trap": {
+   "idea": "raw_figures",
+   "rows": 12,
+   "mark": "5c2076f3a8e6620b"
   }
  }
 ]

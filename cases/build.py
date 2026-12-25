@@ -5,7 +5,9 @@ Writes:
   cases/solutions.json  private: reference SQL (stays on the tutor server)
 """
 import glob
+import hashlib
 import json
+import math
 import re
 import os
 from collections import Counter
@@ -16,6 +18,7 @@ from pathlib import Path
 import duckdb
 
 from cases import CASES
+from traps import IDEAS, TRAPS, UNNAMED
 
 ROOT = Path(__file__).resolve().parent.parent
 HERE = Path(__file__).resolve().parent
@@ -65,6 +68,51 @@ def same(a_rows, b_rows, ordered):
     return Counter(map(key, a_rows)) == Counter(map(key, b_rows))
 
 
+def precision(rows, i):
+    """Decimal places in one expected column; 2 when it holds no numbers. Same as misses.js."""
+    d = None
+    for r in rows:
+        v = r[i]
+        if isinstance(v, (int, float)) and not isinstance(v, bool):
+            s = str(int(v) if v == int(v) else v)
+            d = max(d or 0, len(s.split(".")[1]) if "." in s else 0)
+    return 2 if d is None else d
+
+
+def fingerprint(rows, expected, in_order=False):
+    """A short code for a set of rows. site/app/misses.js makes the same one from a learner's result."""
+    prec = [precision(expected, i) for i in range(len(expected[0]))]
+
+    def cell(v, d):
+        if v is None:
+            return "~"
+        if isinstance(v, bool):
+            return f"b{int(v)}"
+        if isinstance(v, (int, float)):
+            return f"n{math.floor(v * 10 ** d + 0.5)}"
+        return "s" + str(v).lower()
+    lines = ["\x1f".join(cell(v, d) for v, d in zip(r, prec)) for r in rows]
+    if not in_order:
+        lines.sort()
+    return hashlib.sha256("\x1e".join(lines).encode()).hexdigest()[:16]
+
+
+def trap_mark(cid, expected, naive, ordered):
+    """What the browser needs to recognize a case's planted mistake, or {} when it has no name."""
+    assert (cid in TRAPS) != (cid in UNNAMED), f"{cid}: put it in TRAPS or UNNAMED (cases/traps.py)"
+    if cid in UNNAMED:
+        why = UNNAMED[cid]
+        assert why != "empty" or not naive, f"{cid}: its trap has rows now, so give it a name"
+        assert why != "columns" or len(naive[0]) != len(expected[0]), cid
+        return {}
+    assert TRAPS[cid] in IDEAS, f"{cid}: unknown idea {TRAPS[cid]}"
+    assert naive and len(naive[0]) == len(expected[0]), f"{cid}: this trap can't be recognized"
+    # When the trap is only about sorting, the rows are right and their order is the mistake.
+    order_only = ordered and same(expected, naive, False)
+    return {"trap": {"idea": TRAPS[cid], "rows": len(naive), "mark": fingerprint(naive, expected, order_only)}
+            | ({"order": True} if order_only else {})}
+
+
 def main():
     con = connect()
     public, private = [], {}
@@ -85,7 +133,8 @@ def main():
             rows = sorted(rows, key=lambda r: json.dumps(r, sort_keys=True))
         prompt = c["prompt"].format(dash_pct=pct[0], real_pct=pct[1])
         public.append({k: c[k] for k in ("id", "level", "title", "rules", "returns", "ordered", "tables", "skills")}
-                      | {"prompt": prompt, "expected": {"columns": cols, "rows": rows}})
+                      | {"prompt": prompt, "expected": {"columns": cols, "rows": rows}}
+                      | trap_mark(c["id"], rows, naive, c["ordered"]))
         private[c["id"]] = c["solution"].strip()
     (HERE / "cases.json").write_text(json.dumps(public, indent=1))
     (HERE / "solutions.json").write_text(json.dumps(private, indent=1))
@@ -112,7 +161,7 @@ def build_drills(con):
                 rows = sorted(rows, key=lambda r: json.dumps(r, sort_keys=True))
             drills.append({"id": did, "kind": "drill", "set": s["id"], "level": s["level"]}
                           | {k: d[k] for k in ("title", "prompt", "rules", "returns", "ordered", "tables", "skills")}
-                          | {"expected": {"columns": cols, "rows": rows}})
+                          | {"expected": {"columns": cols, "rows": rows}} | trap_mark(did, rows, naive, d["ordered"]))
         out.append({k: s[k] for k in ("id", "level", "title", "review", "intro")} | {"drills": drills})
     (HERE / "drills.json").write_text(json.dumps(out, indent=1))
     print(f"wrote drills.json ({(HERE / 'drills.json').stat().st_size:,} bytes)")
