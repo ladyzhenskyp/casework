@@ -9,6 +9,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400..700&family=Geist+Mono:wght@400;500;600&family=Unbounded:wght@600&display=swap">
 <link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="progress.css">
 </head>
 <body class="booting">
 <script>
@@ -30,14 +31,16 @@ setTimeout(function () { document.body.classList.remove("booting"); }, 5000);
       <p class="subj-note">A level you pass in one subject opens in both.</p>
     </div>
   </div>
-  <div class="progress" aria-live="polite">
+  <button type="button" class="progress" id="progress-btn" title="Your progress"><span class="sr">Your progress: </span>
     <span id="progress-text">0 of 20 solved</span>
     <span class="bar" aria-hidden="true"><span id="progress-bar"></span></span>
-  </div>
+  </button>
   <button type="button" class="path-btn" id="path-btn" aria-expanded="false" aria-controls="cases-nav">Path
     <svg viewBox="0 0 10 10" fill="none" aria-hidden="true"><path d="M2.5 3.8 5 6.3l2.5-2.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
   <div class="acct" id="acct"></div>
 </header>
+
+<main class="yp" id="progress-page" hidden></main>
 
 <div class="shell">
   <nav class="cases-nav" aria-label="Learning path" id="cases-nav"></nav>

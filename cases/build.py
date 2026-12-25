@@ -141,6 +141,7 @@ def main():
     print(f"\nwrote cases.json ({(HERE / 'cases.json').stat().st_size:,} bytes) and solutions.json")
     build_quizzes(con)
     build_drills(con)
+    build_progress(con)
 
 
 def build_drills(con):
@@ -231,6 +232,54 @@ def build_quizzes(con):
         out.append({k: quiz[k] for k in ("id", "level", "title", "intro")} | extra | {"questions": qs})
     (HERE / "quizzes.json").write_text(json.dumps(out, indent=1))
     print(f"wrote quizzes.json ({(HERE / 'quizzes.json').stat().st_size:,} bytes)")
+
+
+def build_progress(con):
+    """Check the Your progress page's lists and run its query pairs, then write progress.json."""
+    from skills import CASE_SKILLS, GAME, MISTAKES, QUESTIONS, SKILLS, VAGUE
+    skills = {s["id"] for s in SKILLS}
+    quizzes = {q["id"]: q for q in json.loads((HERE / "quizzes.json").read_text())}
+    sets = json.loads((HERE / "drills.json").read_text())
+    cases = json.loads((HERE / "cases.json").read_text())
+    pe = json.loads((HERE / "pe_cases.json").read_text())
+    assert set(CASE_SKILLS) == {c["id"] for c in cases + pe}, "every case needs a skill"
+    items = dict(CASE_SKILLS)
+    for skill in SKILLS:
+        for sid in skill["drills"]:
+            items |= {d["id"]: skill["id"] for s in sets if s["id"] == sid for d in s["drills"]}
+    left = {d["id"] for s in sets for d in s["drills"] if s["id"] != "basics"} - set(items)
+    assert not left, f"drills with no skill: {left}"
+    assert set(items.values()) <= skills
+    assert set(QUESTIONS) == set(quizzes), "every quiz needs a line in QUESTIONS"
+    questions = {}
+    for qid, line in QUESTIONS.items():
+        tags = [t.split(":") for t in line.split()]
+        assert len(tags) == len(quizzes[qid]["questions"]), f"{qid}: one tag per question"
+        assert all(t[0] in skills and (len(t) == 1 or t[1] in MISTAKES) for t in tags), qid
+        for q, t in zip(quizzes[qid]["questions"], tags):  # the page looks questions up by concept
+            tag = {"skill": t[0], "mistake": t[1] if len(t) > 1 else None}
+            assert questions.setdefault(q["concept"], tag) == tag, f"{qid}: {q['concept']} is tagged two ways"
+    assert set(IDEAS) <= set(MISTAKES), f"ideas with no words: {set(IDEAS) - set(MISTAKES)}"
+    keys = [c["expected"]["rows"] for c in cases] + [d["expected"]["rows"] for s in sets for d in s["drills"]]
+    for g in GAME:
+        tag = f"game {g['mistake']}"
+        assert g["mistake"] in MISTAKES and g["level"] in ("foundations", "bridge"), tag
+        _, good = run(con, g["good"])
+        assert good, f"{tag}: the right query returns nothing"
+        try:
+            _, bad = run(con, g["bad"])
+        except duckdb.Error:
+            bad = None
+        assert (bad is None) == (g["bad_is"] == "error"), f"{tag}: bad_is is wrong"
+        assert bad is None or not same(bad, good, True), f"{tag}: both queries give the same result"
+        assert not any(len(k) and len(k[0]) == len(good[0]) and same(k, good, False) for k in keys), f"{tag}: gives away an answer"
+    assert len({g["mistake"] for g in GAME}) == len(GAME)
+    words = lambda d: {k: dict(zip(("title", "why", "skill"), v)) for k, v in d.items()}
+    assert not set(MISTAKES) & set(VAGUE)
+    (HERE / "progress.json").write_text(json.dumps({
+        "skills": SKILLS, "items": items, "questions": questions, "mistakes": words(MISTAKES), "vague": words(VAGUE),
+        "game": [{k: v for k, v in g.items() if k != "bad_is"} for g in GAME]}, indent=1))
+    print(f"wrote progress.json: {len(GAME)} query pairs checked, {len(MISTAKES)} mistakes, {len(items)} items")
 
 
 if __name__ == "__main__":

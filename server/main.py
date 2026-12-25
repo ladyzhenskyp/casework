@@ -39,7 +39,7 @@ def login_required() -> bool:
 
 
 WORKSPACE_PAGES = {"/app", "/app/", "/app/index.html"}
-PRIVATE_DATA = ("/cases.json", "/pe_cases.json", "/quizzes.json", "/drills.json", "/data/")
+PRIVATE_DATA = ("/cases.json", "/pe_cases.json", "/quizzes.json", "/drills.json", "/progress.json", "/data/")
 
 
 @app.middleware("http")
@@ -453,6 +453,12 @@ def quizzes_json():
 @app.get("/drills.json")
 def drills_json():
     return FileResponse(ROOT / "cases" / "drills.json", media_type="application/json")
+
+
+@app.get("/progress.json")
+def progress_json():
+    """Skills, plain words for each mistake, and the game's queries, for the Your progress page."""
+    return FileResponse(ROOT / "cases" / "progress.json", media_type="application/json")
 
 
 # ---------------------------------------------------------------- admin

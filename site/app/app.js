@@ -13,6 +13,7 @@ import { createAccount } from "./account.js";
 import { createLevels } from "./levels.js";
 import { recordRun, recordQuestion } from "./misses.js";
 import { runTour } from "./tour.js";
+import { createProgressPage } from "./progress.js";
 
 // Each subject has its own cases, tables and solved count. The SQL levels are shared:
 // a level test passed in Support Operations opens that level in both. Drills, quizzes
@@ -63,7 +64,7 @@ let TESTS = [];   // one test per level; passing it opens the next level
 let POOLS = [];   // extra practice questions, used only by fresh practice
 let DRILL_SETS = [];
 const DRILLS = {}; // drill id -> drill (drills work like small cases)
-let mode = "case"; // case | quiz | picker | checkpoint | locked
+let mode = "case"; // case | quiz | picker | checkpoint | locked | progress
 let booted = false; // after the first load, switching items animates
 let pickerLevel = null;
 const findItem = (id) => ALL_CASES.find((c) => c.id === id) || DRILLS[id];
@@ -71,6 +72,7 @@ const subjectOf = (item) => item?.subject || SUPPORT; // drills belong to Suppor
 const isDrill = (item) => item?.kind === "drill";
 let quiz = null; // quiz controller; quiz.active while a quiz or test is open
 let levels = null; // level tests and locks (levels.js)
+let progressPage = null; // the Your progress page (progress.js)
 let tutorOn = false; // the server has a Claude key, so tests can get tutor-written versions
 let pendingUnlock = []; // levels a test just opened, animated on the next case-list draw
 const BASICS = "basics"; // SQL Basics 101: an optional warm-up set, outside the levels (never locked, never counted)
@@ -232,7 +234,9 @@ function renderNav() {
   };
   const subjects = `<div class="subj-seg" role="group" aria-label="Subject">${Object.entries(SUBJECTS).map(([k, s]) =>
     `<button type="button" data-k="subject:${k}" aria-pressed="${k === subject}">${s.name}<small>${solvedText(k)}<span class="sr"> solved</span></small></button>`).join("")}</div>`;
-  nav.innerHTML = subjects + LEVELS.map(([lv, name], i) => {
+  const solved = solvedIn(CASES);
+  const yours = `<button type="button" class="path-prog" data-k="progress:open"><b>Your progress</b><span>${solved} of ${CASES.length} solved →</span><span class="lvl-bar" aria-hidden="true"><i style="width:${(100 * solved) / CASES.length}%"></i></span></button>`;
+  nav.innerHTML = subjects + yours + LEVELS.map(([lv, name], i) => {
     const lock = levels.lockedBy(lv);
     const st = levelStats(lv);
     const open = !lock && isOpen(lv);
@@ -263,9 +267,9 @@ function renderNav() {
   if (focused) nav.querySelector(`[data-k="${CSS.escape(focused)}"]`)?.focus({ preventScroll: true });
 
   renderSubjects();
-  const solved = solvedIn(CASES);
   $("progress-text").textContent = `${solved} of ${CASES.length} solved`;
   $("progress-bar").style.width = `${(100 * solved) / CASES.length}%`;
+  $("progress-btn").toggleAttribute("aria-current", mode === "progress");
   motion.glide(nav, nav.querySelector('.case-btn[aria-current="true"]'), "nav", "nav-ind");
   if (pendingUnlock.length) {
     const opened = pendingUnlock; pendingUnlock = [];
@@ -286,7 +290,7 @@ function setPath(open) {
   if (open === (btn.getAttribute("aria-expanded") === "true")) return;
   btn.setAttribute("aria-expanded", String(open));
   document.body.classList.toggle("path-open", open);
-  $("work").inert = open; document.querySelector(".side").inert = open; // keep focus and taps in the drawer
+  $("work").inert = open; document.querySelector(".side").inert = open; $("progress-page").inert = open; // keep focus and taps in the drawer
   if (!open) return;
   renderNav(); // places the highlight, now that the list is on screen
   const nav = $("cases-nav");
@@ -309,7 +313,7 @@ function setupPath() {
     if (kind === "level" && !levels.lockedBy(id)) { setFold(id, b.getAttribute("aria-expanded") !== "true"); return; }
     if (kind === "subject") { switchSubject(id); return; } // the drawer stays open, now showing that subject's path
     setPath(false);
-    ({ level: showLocked, case: openCase, drills: openDrills, checkpoint: openCheckpoint, test: openTest })[kind](id);
+    ({ level: showLocked, case: openCase, drills: openDrills, checkpoint: openCheckpoint, test: openTest, progress: openProgress })[kind](id);
   });
   btn.addEventListener("click", () => setPath(btn.getAttribute("aria-expanded") !== "true"));
   document.addEventListener("pointerdown", (e) => { if (!e.target.closest("#cases-nav, #path-btn")) setPath(false); });
@@ -373,6 +377,37 @@ function openCheckpoint(level) {
   if (booted) motion.switchIn();
 }
 
+/* ---------------- your progress ---------------- */
+/** What's open right now, in words. */
+function placeName() {
+  return mode === "quiz" ? ([...QUIZZES, ...TESTS, ...genSets()].find((q) => q.id === quiz.id)?.title || (quiz.id?.startsWith("practice-") ? `${levelName(quiz.id.slice(9))} practice` : "A quiz"))
+    : mode === "checkpoint" ? `${levelName(checkpointLevel)} checkpoint quiz`
+    : mode === "locked" ? "A locked level"
+    : mode === "picker" ? (pickerLevel === BASICS ? levelName(BASICS) : `${levelName(pickerLevel)} drills`)
+    : mode === "progress" ? "Your progress"
+    : current ? `${isDrill(current) ? "Drill" : `Case ${current.id}`}: ${current.title}` : "The workspace";
+}
+function openProgress() {
+  if (mode === "progress") { window.scrollTo(0, 0); return; }
+  const from = location.hash, id = current?.id;
+  const back = mode === "case" || mode === "locked" || !from
+    ? { label: isDrill(current) ? "Back to your drill" : `Back to case ${id}`, go: () => openCase(id) }
+    : { label: `Back to ${placeName()}`, go: () => { if (!route(from)) openCase(id); } };
+  setMode("progress");
+  history.replaceState(null, "", "#progress");
+  renderNav();
+  progressPage.open({ subject, back });
+  window.scrollTo(0, 0);
+}
+/** Open whatever page an address like #checkpoint-bridge names. False when it isn't one of these. */
+function route(hash) {
+  const [, kind, id] = hash.match(/^#(test|practice|checkpoint|quiz|drills|progress)-?([a-z0-9-]*)$/) || [];
+  if (!kind) return false;
+  ({ test: () => openTest(`test-${id}`), practice: () => openPractice(id), checkpoint: () => openCheckpoint(id),
+    quiz: () => openQuiz(id), drills: () => openDrills(id), progress: openProgress })[kind]();
+  return true;
+}
+
 /* ---------------- brief ---------------- */
 function esc(s) { return String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])); }
 // A quoted value like 'open' becomes code; an apostrophe inside a word (team's, didn't) doesn't count as a quote.
@@ -410,6 +445,8 @@ function setMode(m) {
   if (m !== "quiz") quiz?.stop();
   if (m !== "picker") pickerLevel = null;
   checkpointLevel = null; lockedLevel = null;
+  document.body.classList.toggle("on-progress", m === "progress");
+  $("progress-page").hidden = m !== "progress";
   $("quiz-card").hidden = !card;
   $("brief").hidden = card;
   const offText = m === "quiz" || m === "checkpoint"
@@ -495,7 +532,7 @@ const BIG_STEPS = [
   { target: ".side", before: () => selectTab("tutor"), title: "Your AI tutor",
     body: "Ask about the case, an error or any SQL idea. The tutor sees your query and answers one step at a time. Ask it to \"show me\" for a small picture." },
   { target: ".topbar .progress", title: "Track your progress",
-    body: "Solved cases fill this bar. Progress is saved to your account, so you can pick up on any computer." },
+    body: "Solved cases fill this bar. Click it to see your skills, the mistakes you make most and what to practice next. Progress is saved to your account, so you can pick up on any computer." },
   { target: "#acct", title: "Feedback and help",
     body: "Send feedback any time from the top bar. To take this tour again, open your account menu and choose <b>How Casework works</b>." },
 ];
@@ -1241,16 +1278,18 @@ async function main() {
   setupCheckin();
   setupPath();
   setupSubjects();
+  $("progress-btn").addEventListener("click", openProgress);
   // The database engine is the biggest wait, so start it first, with the tables this visit most likely needs.
   const likely = (location.hash.match(/#(?:case|drill)-(\w+)/) || [])[1] || (location.hash ? "" : progress.last) || "";
   loadTables(/^P\d+$/.test(likely) ? "pe" : SUPPORT).catch(() => {});
-  let supportCases, peCases, allQuizzes, config;
-  [supportCases, peCases, allQuizzes, DRILL_SETS, config] = await Promise.all([
+  let supportCases, peCases, allQuizzes, config, skillData;
+  [supportCases, peCases, allQuizzes, DRILL_SETS, config, skillData] = await Promise.all([
     fetch("/cases.json").then((r) => r.json()),
     fetch("/pe_cases.json").then((r) => r.json()),
     fetch("/quizzes.json").then((r) => (r.ok ? r.json() : [])).catch(() => []),
     fetch("/drills.json").then((r) => (r.ok ? r.json() : [])).catch(() => []),
     fetch("/api/config").then((r) => (r.ok ? r.json() : {})).catch(() => ({})),
+    fetch("/progress.json").then((r) => r.json()),
   ]);
   ALL_CASES = [...supportCases, ...peCases.map((c) => ({ ...c, subject: "pe" }))];
   CASES = supportCases;
@@ -1272,11 +1311,7 @@ async function main() {
     clearLocal: () => { try { localStorage.removeItem(STORE_KEY); } catch { /* nothing saved */ } },
     sync: Boolean(config.sync),
     onSynced: () => { renderNav(); tutor?.render(); },
-    getPlace: () => mode === "quiz" ? ([...QUIZZES, ...TESTS, ...genSets()].find((q) => q.id === quiz.id)?.title || (quiz.id?.startsWith("practice-") ? `${levelName(quiz.id.slice(9))} practice` : "A quiz"))
-      : mode === "checkpoint" ? `${levelName(checkpointLevel)} checkpoint quiz`
-      : mode === "locked" ? "A locked level"
-      : mode === "picker" ? (pickerLevel === BASICS ? levelName(BASICS) : `${levelName(pickerLevel)} drills`)
-      : current ? `${isDrill(current) ? "Drill" : `Case ${current.id}`}: ${current.title}` : "The workspace",
+    getPlace: placeName,
   });
   await account.start();
   quiz = createQuiz({
@@ -1361,20 +1396,17 @@ async function main() {
     getUser: () => account.user,
     onSignIn: () => account.openAuth("signin"),
   });
+  progressPage = createProgressPage({
+    el: $("progress-page"), data: skillData, levels, levelList: LEVELS, getProgress: () => progress, findItem, genSets,
+    subjects: Object.entries(SUBJECTS).map(([k, x]) => ({ id: k, name: x.name, cases: subjectCases(k) })),
+    drillSets: DRILL_SETS, quizzes: [...QUIZZES, ...TESTS, ...POOLS], openCase, openTest,
+  });
   const fromHash = (location.hash.match(/case-([A-Z]?\d+)/) || [])[1];
-  const quizHash = (location.hash.match(/quiz-([a-z0-9-]+)/) || [])[1];
   const drillHash = (location.hash.match(/#drill-([a-z]+\d+)/) || [])[1];
-  const drillsHash = (location.hash.match(/#drills-([a-z]+)/) || [])[1];
-  const testHash = (location.hash.match(/#(test-[a-z]+)/) || [])[1];
-  const practiceHash = (location.hash.match(/#practice-([a-z]+)/) || [])[1];
-  const checkpointHash = (location.hash.match(/#checkpoint-([a-z]+)/) || [])[1];
+  const opened = location.hash;
   CASES = []; // so the first case opened also sets up its subject
   openCase(findItem(drillHash || fromHash)?.id || (findItem(progress.last) ? progress.last : supportCases[0].id));
-  if (testHash) openTest(testHash);
-  else if (practiceHash) openPractice(practiceHash);
-  else if (checkpointHash) openCheckpoint(checkpointHash);
-  else if (quizHash) openQuiz(quizHash);
-  else if (drillsHash) openDrills(drillsHash);
+  route(opened);
   selectTab("hints");
   document.body.classList.remove("booting"); // reveal, then play the entrance in the same frame
   motion.entrance();

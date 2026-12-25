@@ -1,0 +1,819 @@
+{
+ "skills": [
+  {
+   "id": "filter",
+   "name": "Filtering",
+   "say": "filtering",
+   "drills": [
+    "andor"
+   ]
+  },
+  {
+   "id": "dates",
+   "name": "Dates and times",
+   "say": "dates and times",
+   "drills": [
+    "dates",
+    "time"
+   ]
+  },
+  {
+   "id": "text",
+   "name": "Cleaning text",
+   "say": "cleaning text",
+   "drills": [
+    "text"
+   ]
+  },
+  {
+   "id": "joins",
+   "name": "Joining tables",
+   "say": "joining tables",
+   "drills": [
+    "joins"
+   ]
+  },
+  {
+   "id": "group",
+   "name": "Counting and grouping",
+   "say": "counting and grouping",
+   "drills": [
+    "groups",
+    "having"
+   ]
+  },
+  {
+   "id": "case",
+   "name": "Labeling with CASE",
+   "say": "labeling with CASE",
+   "drills": [
+    "case"
+   ]
+  },
+  {
+   "id": "steps",
+   "name": "Building in steps",
+   "say": "building in steps",
+   "drills": [
+    "cte"
+   ]
+  },
+  {
+   "id": "window",
+   "name": "Window functions",
+   "say": "window functions",
+   "drills": []
+  }
+ ],
+ "items": {
+  "01": "filter",
+  "02": "joins",
+  "03": "text",
+  "04": "joins",
+  "B1": "group",
+  "B2": "group",
+  "B3": "case",
+  "B4": "dates",
+  "B5": "steps",
+  "05": "dates",
+  "06": "steps",
+  "07": "dates",
+  "08": "group",
+  "09": "joins",
+  "10": "joins",
+  "11": "group",
+  "12": "window",
+  "13": "window",
+  "14": "window",
+  "15": "steps",
+  "P1": "filter",
+  "P2": "text",
+  "P3": "joins",
+  "P4": "case",
+  "P5": "steps",
+  "P6": "joins",
+  "P7": "joins",
+  "P8": "window",
+  "P9": "window",
+  "P10": "steps",
+  "andor1": "filter",
+  "andor2": "filter",
+  "andor3": "filter",
+  "andor4": "filter",
+  "dates1": "dates",
+  "dates2": "dates",
+  "dates3": "dates",
+  "dates4": "dates",
+  "time1": "dates",
+  "time2": "dates",
+  "time3": "dates",
+  "text1": "text",
+  "text2": "text",
+  "text3": "text",
+  "text4": "text",
+  "joins1": "joins",
+  "joins2": "joins",
+  "joins3": "joins",
+  "joins4": "joins",
+  "groups1": "group",
+  "groups2": "group",
+  "groups3": "group",
+  "having1": "group",
+  "having2": "group",
+  "having3": "group",
+  "case1": "case",
+  "case2": "case",
+  "case3": "case",
+  "cte1": "steps",
+  "cte2": "steps",
+  "cte3": "steps"
+ },
+ "questions": {
+  "AND before OR": {
+   "skill": "filter",
+   "mistake": "and_or"
+  },
+  "Writing a date": {
+   "skill": "dates",
+   "mistake": "types"
+  },
+  "Nesting functions": {
+   "skill": "text",
+   "mistake": null
+  },
+  "Blank text vs NULL": {
+   "skill": "text",
+   "mistake": "blank_text"
+  },
+  "What LEFT JOIN returns": {
+   "skill": "joins",
+   "mistake": null
+  },
+  "= in ON, NULL in WHERE": {
+   "skill": "joins",
+   "mistake": null
+  },
+  "!= and NULL": {
+   "skill": "filter",
+   "mistake": null
+  },
+  "ASC, DESC and LIMIT": {
+   "skill": "filter",
+   "mistake": "sort_direction"
+  },
+  "What DISTINCT removes": {
+   "skill": "filter",
+   "mistake": null
+  },
+  "A date vs a timestamp": {
+   "skill": "dates",
+   "mistake": "last_day"
+  },
+  "date_diff's unit": {
+   "skill": "dates",
+   "mistake": null
+  },
+  "A comma pairs every row": {
+   "skill": "joins",
+   "mistake": "join_condition"
+  },
+  "What trim removes": {
+   "skill": "text",
+   "mistake": null
+  },
+  "replace's three inputs": {
+   "skill": "text",
+   "mistake": null
+  },
+  "Top N needs DESC": {
+   "skill": "filter",
+   "mistake": "sort_direction"
+  },
+  "A date range needs two ends": {
+   "skill": "dates",
+   "mistake": null
+  },
+  "IS NULL, not = NULL": {
+   "skill": "filter",
+   "mistake": "null_equals"
+  },
+  "Joining three tables": {
+   "skill": "joins",
+   "mistake": null
+  },
+  "What GROUP BY makes one row of": {
+   "skill": "group",
+   "mistake": "group_by"
+  },
+  "Grouped or aggregated": {
+   "skill": "group",
+   "mistake": null
+  },
+  "WHERE filters rows, HAVING filters groups": {
+   "skill": "group",
+   "mistake": "aggregate_place"
+  },
+  "CASE stops at the first true WHEN": {
+   "skill": "case",
+   "mistake": null
+  },
+  "Filter weeks by their start": {
+   "skill": "dates",
+   "mistake": "week_start"
+  },
+  "An average needs its own step": {
+   "skill": "steps",
+   "mistake": null
+  },
+  "Counting with SUM(CASE WHEN)": {
+   "skill": "case",
+   "mistake": null
+  },
+  "COUNT(*) vs COUNT(column)": {
+   "skill": "group",
+   "mistake": null
+  },
+  "date_trunc vs month()": {
+   "skill": "dates",
+   "mistake": "date_part"
+  },
+  "Weeks start on Monday": {
+   "skill": "dates",
+   "mistake": null
+  },
+  "Several CTEs, one WITH": {
+   "skill": "steps",
+   "mistake": null
+  },
+  "When a CTE helps": {
+   "skill": "steps",
+   "mistake": null
+  },
+  "Group by the label": {
+   "skill": "case",
+   "mistake": null
+  },
+  "WHERE, then GROUP BY, then HAVING": {
+   "skill": "group",
+   "mistake": null
+  },
+  "No commas inside CASE": {
+   "skill": "case",
+   "mistake": "syntax"
+  },
+  "Average per org, not per ticket": {
+   "skill": "steps",
+   "mistake": null
+  },
+  "COUNT over a CTE": {
+   "skill": "steps",
+   "mistake": null
+  },
+  "BETWEEN with timestamps": {
+   "skill": "dates",
+   "mistake": "last_day"
+  },
+  "What IN includes": {
+   "skill": "filter",
+   "mistake": null
+  },
+  "Sorting with a tie-breaker": {
+   "skill": "filter",
+   "mistake": null
+  },
+  "LIMIT without ORDER BY": {
+   "skill": "filter",
+   "mistake": null
+  },
+  "date_diff's order": {
+   "skill": "dates",
+   "mistake": "date_order"
+  },
+  "Cleaning text in layers": {
+   "skill": "text",
+   "mistake": null
+  },
+  "Empty, spaces and NULL": {
+   "skill": "text",
+   "mistake": "blank_text"
+  },
+  "COUNT(DISTINCT ...)": {
+   "skill": "group",
+   "mistake": "counted_twice"
+  },
+  "JOIN drops rows with no partner": {
+   "skill": "joins",
+   "mistake": "lost_rows"
+  },
+  "WHERE after a LEFT JOIN": {
+   "skill": "joins",
+   "mistake": null
+  },
+  "JOIN needs ON": {
+   "skill": "joins",
+   "mistake": "join_condition"
+  },
+  "Every column grouped or aggregated": {
+   "skill": "group",
+   "mistake": "group_by"
+  },
+  "AVG skips NULL": {
+   "skill": "group",
+   "mistake": null
+  },
+  "Filter rows before grouping": {
+   "skill": "group",
+   "mistake": "skipped_filter"
+  },
+  "The order SQL runs in": {
+   "skill": "group",
+   "mistake": null
+  },
+  "CASE without ELSE": {
+   "skill": "case",
+   "mistake": null
+  },
+  "COUNT counts zeros too": {
+   "skill": "case",
+   "mistake": "count_case"
+  },
+  "date_trunc keeps the start": {
+   "skill": "dates",
+   "mistake": null
+  },
+  ">= vs > on week starts": {
+   "skill": "dates",
+   "mistake": null
+  },
+  "WITH name AS (...)": {
+   "skill": "steps",
+   "mistake": null
+  },
+  "Comparing with an average": {
+   "skill": "steps",
+   "mistake": null
+  },
+  "Why name a step": {
+   "skill": "steps",
+   "mistake": null
+  },
+  "HAVING with a total": {
+   "skill": "group",
+   "mistake": null
+  },
+  "!= with OR": {
+   "skill": "filter",
+   "mistake": "not_or"
+  },
+  "AND before OR, again": {
+   "skill": "filter",
+   "mistake": "and_or"
+  },
+  "IN and NULL": {
+   "skill": "filter",
+   "mistake": null
+  },
+  "Quoting text values": {
+   "skill": "filter",
+   "mistake": null
+  },
+  "IN needs parentheses": {
+   "skill": "filter",
+   "mistake": null
+  },
+  "A month as a window": {
+   "skill": "dates",
+   "mistake": null
+  },
+  "lower() and stray spaces": {
+   "skill": "text",
+   "mistake": null
+  },
+  "DISTINCT after cleaning": {
+   "skill": "text",
+   "mistake": null
+  },
+  "Keeping only real values": {
+   "skill": "text",
+   "mistake": null
+  },
+  "Join on the matching key": {
+   "skill": "joins",
+   "mistake": "join_condition"
+  },
+  "A join can add rows": {
+   "skill": "joins",
+   "mistake": null
+  },
+  "<> and != are the same": {
+   "skill": "filter",
+   "mistake": null
+  },
+  "COUNT(DISTINCT ...) per group": {
+   "skill": "group",
+   "mistake": "counted_twice"
+  },
+  "MIN and MAX on text": {
+   "skill": "group",
+   "mistake": null
+  },
+  "NULL makes its own group": {
+   "skill": "group",
+   "mistake": null
+  },
+  "HAVING needs groups": {
+   "skill": "group",
+   "mistake": null
+  },
+  "When HAVING is the tool": {
+   "skill": "group",
+   "mistake": null
+  },
+  "COUNT with CASE and no ELSE": {
+   "skill": "case",
+   "mistake": null
+  },
+  "A rate from two counts": {
+   "skill": "case",
+   "mistake": null
+  },
+  "date_trunc's unit": {
+   "skill": "dates",
+   "mistake": null
+  },
+  "End a range before the next day": {
+   "skill": "dates",
+   "mistake": "last_day"
+  },
+  "Quote the unit": {
+   "skill": "dates",
+   "mistake": null
+  },
+  "Zero-ticket orgs vanish": {
+   "skill": "steps",
+   "mistake": null
+  },
+  "A CTE feeding a filter": {
+   "skill": "steps",
+   "mistake": null
+  }
+ },
+ "mistakes": {
+  "missed_value": {
+   "title": "Leaving out one of the values in the rules",
+   "why": "Check the rules for every value that counts, then list them all in IN (...).",
+   "skill": "filter"
+  },
+  "raw_text": {
+   "title": "Using text before it's cleaned up",
+   "why": "Different capitals, spaces or endings make the same value look like several.",
+   "skill": "text"
+  },
+  "blank_text": {
+   "title": "Missing text that is blank but not NULL",
+   "why": "An empty string or a space isn't NULL, so IS NULL alone skips it.",
+   "skill": "text"
+  },
+  "missing_match": {
+   "title": "Checking for an empty ID, not a missing match",
+   "why": "An ID can be filled in and still match nothing. Join first, then look for the NULL.",
+   "skill": "joins"
+  },
+  "last_day": {
+   "title": "Missing the last day of a date range",
+   "why": "A date with no time means midnight, so most of the last day gets left out.",
+   "skill": "dates"
+  },
+  "skipped_filter": {
+   "title": "Skipping a filter the rules ask for",
+   "why": "One missing condition lets extra rows in, and the numbers still look believable.",
+   "skill": "filter"
+  },
+  "wrong_period": {
+   "title": "Using all the data, not the dates asked for",
+   "why": "Each step of a query needs its own date filter.",
+   "skill": "steps"
+  },
+  "boundary": {
+   "title": "Mixing up < and <= at the edge of a group",
+   "why": "If the rules say up to 7 days, day 7 belongs inside, so use <=.",
+   "skill": "case"
+  },
+  "date_part": {
+   "title": "Grouping dates by the wrong part",
+   "why": "date_trunc keeps the year and the start of the period. month() keeps only a number.",
+   "skill": "dates"
+  },
+  "wrong_events": {
+   "title": "Counting events that shouldn't count",
+   "why": "Look at which event types are in the table, then keep only the ones the rules mean.",
+   "skill": "filter"
+  },
+  "counted_twice": {
+   "title": "Counting the same thing more than once",
+   "why": "A join can repeat a row. COUNT(DISTINCT ...) counts each one once.",
+   "skill": "group"
+  },
+  "wrong_thing": {
+   "title": "Counting the wrong thing",
+   "why": "Say in words what one row stands for. That is what COUNT(*) counts.",
+   "skill": "group"
+  },
+  "wrong_latest": {
+   "title": "Picking the wrong row as the latest one",
+   "why": "Filter first, then rank by time, so the newest valid row comes out on top.",
+   "skill": "window"
+  },
+  "sign": {
+   "title": "Adding amounts with the wrong sign",
+   "why": "Some systems store money going out as a negative number. abs() turns it positive.",
+   "skill": "case"
+  },
+  "raw_figures": {
+   "title": "Using raw figures without the fixes",
+   "why": "Clean up one problem at a time, each in its own step, before the final numbers.",
+   "skill": "steps"
+  },
+  "lost_rows": {
+   "title": "Losing the rows that have no match",
+   "why": "JOIN drops a row with no partner. LEFT JOIN keeps it.",
+   "skill": "joins"
+  },
+  "and_or": {
+   "title": "Mixing AND and OR without parentheses",
+   "why": "SQL reads AND before OR, so parentheses decide what belongs together.",
+   "skill": "filter"
+  },
+  "not_or": {
+   "title": "Using OR to rule out two values",
+   "why": "Every row is different from at least one of them, so nothing gets ruled out. Use NOT IN.",
+   "skill": "filter"
+  },
+  "date_order": {
+   "title": "Putting dates in date_diff the wrong way round",
+   "why": "The earlier date goes first. Swapped, the answer turns negative.",
+   "skill": "dates"
+  },
+  "join_condition": {
+   "title": "Joining on the wrong condition, or none",
+   "why": "Without a matching key in ON, every row pairs up with every other row.",
+   "skill": "joins"
+  },
+  "weekday_numbers": {
+   "title": "Using the wrong numbers for weekdays",
+   "why": "dayofweek counts Sunday as 0 and Saturday as 6.",
+   "skill": "dates"
+  },
+  "count_case": {
+   "title": "Using COUNT where SUM was needed",
+   "why": "COUNT counts every value that isn't NULL, zeros included. SUM adds up the ones.",
+   "skill": "case"
+  },
+  "week_start": {
+   "title": "Filtering by each date, not the start of its week",
+   "why": "A week can start in one month and end in the next. Filter on date_trunc.",
+   "skill": "dates"
+  },
+  "wrong_average": {
+   "title": "Comparing with the wrong average",
+   "why": "Work out which group the average belongs to, and compute it for that group.",
+   "skill": "steps"
+  },
+  "sort_direction": {
+   "title": "Sorting in the wrong direction",
+   "why": "ORDER BY goes from low to high unless you add DESC.",
+   "skill": "filter"
+  },
+  "null_equals": {
+   "title": "Comparing with NULL using =",
+   "why": "NULL means unknown, so nothing equals it. Use IS NULL.",
+   "skill": "filter"
+  },
+  "group_by": {
+   "title": "Leaving a column out of GROUP BY",
+   "why": "If you select a column without counting it, it has to be in GROUP BY too.",
+   "skill": "group"
+  },
+  "aggregate_place": {
+   "title": "Putting COUNT or AVG in WHERE",
+   "why": "WHERE runs before anything is counted. Filter on a count in HAVING.",
+   "skill": "group"
+  },
+  "syntax": {
+   "title": "Typos and missing pieces",
+   "why": "The error points at the word just after the problem, so look right before it.",
+   "skill": null
+  },
+  "double_quotes": {
+   "title": "Putting text in double quotes",
+   "why": "Text goes in single quotes. Double quotes mean a column name.",
+   "skill": "filter"
+  },
+  "ambiguous": {
+   "title": "Not saying which table a column is from",
+   "why": "When both tables have the column, put the table's short name in front.",
+   "skill": "joins"
+  },
+  "types": {
+   "title": "Dates without quotes, or mismatched types",
+   "why": "Without quotes, 2026-10-01 is math: 2026 minus 10 minus 1.",
+   "skill": "dates"
+  },
+  "name": {
+   "title": "Using a column or table name that isn't there",
+   "why": "The Tables tab lists every name. Click one to add it to your query.",
+   "skill": null
+  }
+ },
+ "vague": {
+  "empty": {
+   "title": "Getting no rows back",
+   "why": "Usually one condition rules everything out. Remove them one at a time to find it.",
+   "skill": null
+  },
+  "short": {
+   "title": "Missing some rows",
+   "why": "A filter is too strict, or a join dropped rows with no match.",
+   "skill": null
+  },
+  "extra": {
+   "title": "Bringing back extra rows",
+   "why": "A rule is missing from WHERE, or one of its values is too broad.",
+   "skill": null
+  },
+  "repeated": {
+   "title": "Repeating the same rows",
+   "why": "A join matched more than once. Check what one row stands for.",
+   "skill": "joins"
+  },
+  "order": {
+   "title": "Right rows, wrong order",
+   "why": "Check the brief for what to sort by, and what breaks a tie.",
+   "skill": "filter"
+  },
+  "different": {
+   "title": "Right number of rows, wrong values",
+   "why": "Compare one row by hand with the data to see which column is off.",
+   "skill": null
+  },
+  "other": {
+   "title": "Other errors",
+   "why": "Read the first line of the error: it names the part DuckDB couldn't use.",
+   "skill": null
+  }
+ },
+ "game": [
+  {
+   "mistake": "last_day",
+   "level": "foundations",
+   "ask": "Which one counts all of September 30?",
+   "bad": "SELECT COUNT(*) FROM tickets\nWHERE created_at BETWEEN '2026-07-01'\n  AND '2026-09-30'",
+   "good": "SELECT COUNT(*) FROM tickets\nWHERE created_at >= '2026-07-01'\n  AND created_at < '2026-10-01'",
+   "why": "Stopping before October 1 keeps the whole last day."
+  },
+  {
+   "mistake": "group_by",
+   "level": "bridge",
+   "ask": "Which one runs without an error?",
+   "bad": "SELECT status, channel, COUNT(*)\nFROM tickets\nGROUP BY status",
+   "good": "SELECT status, channel, COUNT(*)\nFROM tickets\nGROUP BY status, channel",
+   "why": "Both columns you select are in GROUP BY."
+  },
+  {
+   "mistake": "double_quotes",
+   "level": "foundations",
+   "ask": "Which one finds the open tickets?",
+   "bad": "SELECT * FROM tickets\nWHERE status = \"open\"",
+   "good": "SELECT * FROM tickets\nWHERE status = 'open'",
+   "why": "Text goes in single quotes. Double quotes mean a column name."
+  },
+  {
+   "mistake": "and_or",
+   "level": "foundations",
+   "ask": "Which one finds only pending tickets, from email or chat?",
+   "bad": "SELECT ticket_id FROM tickets\nWHERE channel = 'email' OR channel = 'chat'\n  AND status = 'pending'",
+   "good": "SELECT ticket_id FROM tickets\nWHERE (channel = 'email' OR channel = 'chat')\n  AND status = 'pending'",
+   "why": "The parentheses make the status rule cover both channels."
+  },
+  {
+   "mistake": "blank_text",
+   "level": "foundations",
+   "ask": "Which one finds every ticket with no category?",
+   "bad": "SELECT ticket_id FROM tickets\nWHERE category IS NULL",
+   "good": "SELECT ticket_id FROM tickets\nWHERE category IS NULL\n  OR trim(category) = ''",
+   "why": "Some categories are empty text or a space, which isn't NULL."
+  },
+  {
+   "mistake": "types",
+   "level": "foundations",
+   "ask": "Which one finds tickets from September 15 on?",
+   "bad": "SELECT ticket_id FROM tickets\nWHERE created_at >= 2026-09-15",
+   "good": "SELECT ticket_id FROM tickets\nWHERE created_at >= '2026-09-15'",
+   "why": "A date needs quotes. Without them it's a subtraction."
+  },
+  {
+   "mistake": "null_equals",
+   "level": "foundations",
+   "ask": "Which one finds agents who still work here?",
+   "bad": "SELECT agent_name FROM agents\nWHERE deactivated_at = NULL",
+   "good": "SELECT agent_name FROM agents\nWHERE deactivated_at IS NULL",
+   "why": "Nothing equals NULL, so the other one returns no rows."
+  },
+  {
+   "mistake": "syntax",
+   "level": "foundations",
+   "ask": "Which one runs without an error?",
+   "bad": "SELECT ticket_id, status\nFROM tickets\nWHERE priority 'urgent'",
+   "good": "SELECT ticket_id, status\nFROM tickets\nWHERE priority = 'urgent'",
+   "why": "The other one is missing its equals sign."
+  },
+  {
+   "mistake": "sort_direction",
+   "level": "foundations",
+   "ask": "Which one shows the five newest tickets?",
+   "bad": "SELECT ticket_id, created_at\nFROM tickets\nORDER BY created_at LIMIT 5",
+   "good": "SELECT ticket_id, created_at\nFROM tickets\nORDER BY created_at DESC LIMIT 5",
+   "why": "DESC puts the latest dates first. Without it, you get the oldest."
+  },
+  {
+   "mistake": "date_order",
+   "level": "foundations",
+   "ask": "Which one gives a positive number of days?",
+   "bad": "SELECT date_diff('day', solved_at, created_at)\nFROM tickets\nWHERE solved_at IS NOT NULL",
+   "good": "SELECT date_diff('day', created_at, solved_at)\nFROM tickets\nWHERE solved_at IS NOT NULL",
+   "why": "The earlier date goes first, and tickets are created before they're solved."
+  },
+  {
+   "mistake": "join_condition",
+   "level": "foundations",
+   "ask": "Which one gives each ticket its own agent?",
+   "bad": "SELECT t.ticket_id, a.agent_name\nFROM tickets t, agents a",
+   "good": "SELECT t.ticket_id, a.agent_name\nFROM tickets t\nJOIN agents a ON a.agent_id = t.assignee_id",
+   "why": "ON matches each ticket to one agent. The comma pairs it with all of them."
+  },
+  {
+   "mistake": "not_or",
+   "level": "foundations",
+   "ask": "Which one leaves out solved and closed tickets?",
+   "bad": "SELECT ticket_id FROM tickets\nWHERE status <> 'solved'\n  OR status <> 'closed'",
+   "good": "SELECT ticket_id FROM tickets\nWHERE status NOT IN ('solved', 'closed')",
+   "why": "With OR, a solved ticket still passes, because it isn't closed."
+  },
+  {
+   "mistake": "ambiguous",
+   "level": "foundations",
+   "ask": "Which one runs without an error?",
+   "bad": "SELECT org_id, org_name\nFROM tickets t\nJOIN helpdesk_orgs o ON o.org_id = t.org_id",
+   "good": "SELECT o.org_id, o.org_name\nFROM tickets t\nJOIN helpdesk_orgs o ON o.org_id = t.org_id",
+   "why": "Both tables have an org_id, so SQL needs to know which one."
+  },
+  {
+   "mistake": "lost_rows",
+   "level": "foundations",
+   "ask": "Which one keeps orgs that have no customer record?",
+   "bad": "SELECT o.org_name, c.company_name\nFROM helpdesk_orgs o\nJOIN customers c\n  ON c.customer_id = o.crm_customer_id",
+   "good": "SELECT o.org_name, c.company_name\nFROM helpdesk_orgs o\nLEFT JOIN customers c\n  ON c.customer_id = o.crm_customer_id",
+   "why": "LEFT JOIN keeps every org, with NULL where there's no match."
+  },
+  {
+   "mistake": "raw_text",
+   "level": "foundations",
+   "ask": "Which one counts 'Billing' and 'billing' together?",
+   "bad": "SELECT category, COUNT(*)\nFROM tickets\nGROUP BY category",
+   "good": "SELECT lower(category), COUNT(*)\nFROM tickets\nGROUP BY lower(category)",
+   "why": "lower() makes both spellings the same before counting."
+  },
+  {
+   "mistake": "aggregate_place",
+   "level": "bridge",
+   "ask": "Which one finds agents with more than 100 tickets?",
+   "bad": "SELECT assignee_id, COUNT(*)\nFROM tickets\nWHERE COUNT(*) > 100\nGROUP BY assignee_id",
+   "good": "SELECT assignee_id, COUNT(*)\nFROM tickets\nGROUP BY assignee_id\nHAVING COUNT(*) > 100",
+   "why": "HAVING runs after the counting, so it can use the count."
+  },
+  {
+   "mistake": "count_case",
+   "level": "bridge",
+   "ask": "Which one counts only the urgent tickets?",
+   "bad": "SELECT COUNT(CASE WHEN priority = 'urgent'\n  THEN 1 ELSE 0 END)\nFROM tickets",
+   "good": "SELECT SUM(CASE WHEN priority = 'urgent'\n  THEN 1 ELSE 0 END)\nFROM tickets",
+   "why": "COUNT counts the zeros too. SUM adds up only the ones."
+  },
+  {
+   "mistake": "counted_twice",
+   "level": "bridge",
+   "ask": "Which one counts each org once?",
+   "bad": "SELECT COUNT(org_id)\nFROM tickets",
+   "good": "SELECT COUNT(DISTINCT org_id)\nFROM tickets",
+   "why": "An org appears once per ticket. DISTINCT counts it one time."
+  },
+  {
+   "mistake": "date_part",
+   "level": "bridge",
+   "ask": "Which one keeps the year with each month?",
+   "bad": "SELECT month(created_at), COUNT(*)\nFROM tickets\nWHERE channel = 'phone'\nGROUP BY month(created_at)",
+   "good": "SELECT date_trunc('month', created_at), COUNT(*)\nFROM tickets\nWHERE channel = 'phone'\nGROUP BY date_trunc('month', created_at)",
+   "why": "date_trunc gives the first day of the month. month() gives only a number, like 9."
+  }
+ ]
+}
