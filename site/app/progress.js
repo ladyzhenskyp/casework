@@ -114,13 +114,24 @@ export function createProgressPage({ el, data, levels, levelList, getProgress, f
       named: [...groups.values()].filter((g) => !g.item).map((g) => g.key) };
   }
 
-  /** Where to practice a skill: a drill that's open to you, or else a case. New ones first. */
-  function practiceFor(id) {
+  /** The level you're working on in a subject: the first with an open case left to solve (all solved: the last one). */
+  function levelAt(subject) {
+    const at = levelList.findIndex(([lv]) => !levels.lockedBy(lv) && subject.cases.some((c) => c.level === lv && !solved(c.id)));
+    return at < 0 ? levelList.length : at;
+  }
+
+  /**
+   * Where to practice a skill: a new drill, then a new case at your level or below, then a
+   * drill to repeat, then a solved case. Cases are in path order, the subject shown first.
+   */
+  function practiceFor(id, subject = subjects[0]) {
     const open = (x) => x && !levels.lockedBy(x.level);
+    const depth = (x) => levelList.findIndex(([lv]) => lv === x.level);
     const pick = (list) => list.find((x) => !solved(x.id)) || list.find((x) => helped(x.id)) || list[0];
     const drill = pick(skillOf(id).drills.flatMap((s) => drillSets.find((d) => d.id === s)?.drills || []).filter(open));
     if (drill && !solved(drill.id)) return drill;
-    const cases = Object.entries(data.items).filter(([, s]) => s === id).map(([k]) => findItem(k)).filter((x) => open(x) && isCase(x));
+    const cases = [subject, ...subjects.filter((s) => s !== subject)].flatMap((s) =>
+      s.cases.filter((c) => data.items[c.id] === id && open(c) && (solved(c.id) || depth(c) <= levelAt(s))));
     return cases.find((x) => !solved(x.id)) || drill || pick(cases) || null;
   }
 
@@ -135,7 +146,7 @@ export function createProgressPage({ el, data, levels, levelList, getProgress, f
     const out = [];
     const add = (s) => { if (s && !out.some((x) => x.id === s.id || x.title === s.title)) out.push(s); };
     const forSkill = (id, why) => {
-      const item = id && practiceFor(id);
+      const item = id && practiceFor(id, subject);
       return item && { id: item.id, title: skillOf(id).say, why, label: isCase(item) ? `Open case ${item.id}` : `${solved(item.id) ? "Repeat" : "Start"} a drill`, go: () => openCase(item.id) };
     };
     const weakest = skills.filter((s) => s.ranked && s.share < 0.8).sort((a, b) => a.share - b.share)[0];
