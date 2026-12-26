@@ -45,10 +45,11 @@ h1,h2,p{margin:0}
 .subj small{grid-column:2/4;font-size:12.5px;color:var(--mocha)}
 .subj-note{margin:6px 2px 0;padding:9px 8px 3px;border-top:1px solid var(--line);font-size:12px;color:var(--mocha)}
 .subj-seg,.path-prog{display:none}
-.progress{margin-left:auto;display:flex;align-items:center;gap:12px;font-size:13px;color:var(--on-stage);border:0;background:rgba(251,234,230,.08);border-radius:7px;padding:8px 12px;cursor:pointer;white-space:nowrap;transition:background-color .22s ease}
-.progress:hover,.progress[aria-current]{background:rgba(251,234,230,.18)}
+.progress{margin-left:auto;display:flex;align-items:center;gap:12px;font-size:13px;color:var(--on-stage);border:1px solid rgba(251,234,230,.28);background:rgba(251,234,230,.12);border-radius:7px;padding:7px 12px;cursor:pointer;white-space:nowrap;transition:background-color .22s ease}
+.progress b{font-weight:600}
+.progress:hover,.progress[aria-current]{background:rgba(251,234,230,.22)}
 .progress:focus-visible{outline-color:var(--rose)}
-.progress .bar{width:120px;height:6px;border-radius:4px;background:rgba(251,234,230,.12);overflow:hidden}
+.progress .bar{width:90px;height:6px;border-radius:4px;background:rgba(251,234,230,.12);overflow:hidden}
 .progress .bar span{display:block;height:100%;width:0;background:var(--rose);border-radius:4px;transition:width .5s cubic-bezier(.2,.8,.2,1)}
 
 /* ---------- shell ---------- */
@@ -314,6 +315,7 @@ details.words dd{display:inline;margin:0 0 0 4px;color:var(--mocha)}
 
 /* ---------- responsive ---------- */
 @media (max-width:1180px){
+  .progress .bar{display:none}
   .shell{grid-template-columns:260px minmax(0,1fr)}
   .side{grid-column:2;position:static;height:auto;border-left:0;border-top:1px solid var(--line);margin:0 26px 30px;border:1px solid var(--line);border-radius:14px}
 }

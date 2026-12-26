@@ -54,6 +54,15 @@ async def sign_in_gate(request, call_next):
     return await call_next(request)
 
 
+@app.middleware("http")
+async def check_for_updates(request, call_next):
+    """Browsers may keep files, but must ask whether they changed before using them.
+    Without this they guess, and can show an old version for hours after a deploy."""
+    resp = await call_next(request)
+    resp.headers.setdefault("cache-control", "no-cache")
+    return resp
+
+
 @app.get("/signin")
 @app.get("/signin/")
 def signin_page(request: Request):
