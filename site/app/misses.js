@@ -69,6 +69,37 @@ async function isTrap(item, actual) {
   return false;
 }
 
+/**
+ * Was this wrong result a try at the answer, or a look around? Nobody can tell for sure, so
+ * this only says yes when the columns look like the ones asked for, and skips when unclear.
+ * At least one must match by name or by what's in it. The rest may be figures that came out
+ * wrong, but not other columns straight from a table. rawColumns: every table column name.
+ */
+export function looksLikeTry(expected, actual, text, rawColumns) {
+  const limit = Number((text.match(/ limit (\d+)$/) || [])[1]);
+  if (limit && actual.rows.length === limit && expected.rows.length !== limit) return false; // a peek at the first few rows
+  const fold = (v) => (typeof v === "string" ? v.toLowerCase() : v);
+  const values = (t, i) => new Set(t.rows.map((r) => fold(r[i])).filter((v) => v !== null && v !== ""));
+  const names = actual.columns.map((c) => String(c).toLowerCase());
+  const have = names.map((_, i) => values(actual, i));
+  const want = expected.columns.map((_, j) => values(expected, j));
+  const number = (set) => [...set].every((v) => typeof v === "number");
+  const alike = (a, b) => { // half of the shorter list is in both; a handful of numbers proves nothing
+    const [few, many] = a.size < b.size ? [a, b] : [b, a];
+    if (!few.size || (number(few) && few.size < 5)) return false;
+    return [...few].filter((v) => many.has(v)).length * 2 >= few.size;
+  };
+  const left = new Set(names.keys());
+  const claim = (fits) => (j) => {
+    const i = [...left].find((k) => fits(k, j));
+    return i === undefined ? true : !left.delete(i); // keeps the columns still without a match
+  };
+  const all = expected.columns.map((_, j) => j);
+  const open = all.filter(claim((i, j) => names[i] === String(expected.columns[j]).toLowerCase())).filter(claim((i, j) => alike(have[i], want[j])));
+  if (open.length === all.length) return false;
+  return open.every((j) => number(want[j])) && [...left].every((i) => number(have[i]) && !rawColumns.has(names[i]));
+}
+
 function rowsKind({ status, details: d }) {
   if (status === "order") return "order";
   if (!d.actualRows) return "empty";
@@ -87,9 +118,10 @@ function add(progress, miss) {
 
 /**
  * One run of a case or drill that wasn't solved yet. Returns true when something was saved.
- * Looking around isn't a mistake: a different number of columns, or a plain look at a table.
+ * Looking around isn't a mistake: a different number of columns, a plain look at a table,
+ * or columns that don't look like the answer's. The planted wrong answer always counts.
  */
-export async function recordRun(progress, item, { query, error, checked }) {
+export async function recordRun(progress, item, { query, error, checked, rawColumns = new Set() }) {
   progress.missesSince ||= new Date().toISOString();
   const text = tidy(query);
   const save = (kind, key) => add(progress, { id: `${item.id}:${code(text)}`, at: new Date().toISOString(), item: item.id, kind, key });
@@ -99,7 +131,9 @@ export async function recordRun(progress, item, { query, error, checked }) {
   }
   const { actual, result } = checked;
   if (result.match || result.status === "columns" || LOOKING.test(text)) return false;
-  return (await isTrap(item, actual)) ? save("trap", item.trap.idea) : save("rows", rowsKind(result));
+  if (await isTrap(item, actual)) return save("trap", item.trap.idea);
+  if (result.status !== "order" && !looksLikeTry(item.expected, actual, text, rawColumns)) return false;
+  return save("rows", rowsKind(result));
 }
 
 /** A missed quiz or test question. Missing it again another day counts again. */

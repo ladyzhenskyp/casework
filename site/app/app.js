@@ -1070,7 +1070,8 @@ async function runQuery() {
   tutor?.recordRun();
   // Remember what went wrong. A highlighted part doesn't count, and neither do earlier queries in the same run.
   if (unsolved && !selection && out.length === statements.length) {
-    recordRun(progress, current, { query: statements[statements.length - 1], error: out[out.length - 1].error, checked })
+    recordRun(progress, current, { query: statements[statements.length - 1], error: out[out.length - 1].error, checked,
+      rawColumns: new Set(Object.values(schema).flat().map((c) => c.name.toLowerCase())) })
       .then((saved) => { if (saved) saveProgress(); }).catch(() => {});
   }
 }
